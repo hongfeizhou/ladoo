@@ -121,6 +121,13 @@ LADOO_EXTRA_ADDONS=*
 
 ---
 
+## Documentation
+
+- **[Developer Guide (English)](./docs/DEVELOPER_GUIDE.md)** — Complete specification for third-party modules, models, fields, views (`arch`), actions, menus, Domain DSL, RBAC, and Durable Workflows (structured for both human engineers and AI coding agents).
+- **[开发者手册 (简体中文)](./docs/DEVELOPER_GUIDE.zh-CN.md)** — 完整的第三方模块、模型、视图、动作与权限开发规范（AI 与人类通用）。
+
+---
+
 ## License
 
 MIT

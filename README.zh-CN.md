@@ -121,6 +121,13 @@ LADOO_EXTRA_ADDONS=*
 
 ---
 
+## 开发文档
+
+- **[开发者手册（简体中文）](./docs/DEVELOPER_GUIDE.zh-CN.md)** — 完整的第三方模块（零编译 `manifest.json` / 编译期 Go）、模型与 `_inherit`、视图 `arch`、动作与菜单、Domain DSL、RBAC 权限及持久化工作流规范（适合 AI Agent 与人工阅读）。
+- **[Developer Guide (English)](./docs/DEVELOPER_GUIDE.md)** — English reference specification for human engineers and AI coding agents.
+
+---
+
 ## License
 
 MIT
