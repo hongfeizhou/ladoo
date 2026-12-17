@@ -39,7 +39,8 @@
 4. **字段持久化前提**：只有 `store: true` 的字段才会被建表、查询、写入和允许出现在 `domain` 过滤中。
 5. **软删除约定**：Ladoo 所有业务表均采用软删除（`deleted_at TIMESTAMPTZ`），自定义 SQL 查询必须带 `deleted_at IS NULL`。
 6. **BeforeCreate 校验顺序**：`Engine.Create` 的执行顺序是：填充默认值 → 注入 `company_id`/`create_uid`/`write_uid` → **执行 `BeforeCreate`** → 校验 `required` 必填字段 → `INSERT` → 执行 `AfterCreate`。因此可以在 `BeforeCreate` 中自动生成单号或根据关联记录回填必填字段。
-7. **禁止在代码或文档中硬编码生产密钥/内网密码**：环境变量一律写在 `.env`（已 `.gitignore`），只向仓库提交 `.env.example`。
+7. **默认英文基准与语言包规范（Odoo i18n 铁律）**：所有模块中的菜单（`MenuSpec.Name`）、动作（`ActionSpec.Name`）、字段标签（`FieldSpec.Label`）、选项（`SelectionOption.Label`）、工作流按钮（`StateAction.Label`）与视图分组标题**必须使用英文（`en_US`）作为标准源文本**；中文（`zh_CN`）、日文（`ja_JP`）等译文统一通过语言包（`backend/i18n/<lang>.json` 或插件目录 `<addon>/i18n/<lang>.json` 或 `manifest.json` 内联 `translations`）加载。
+8. **禁止在代码或文档中硬编码生产密钥/内网密码**：环境变量一律写在 `.env`（已 `.gitignore`），只向仓库提交 `.env.example`。
 
 ---
 
@@ -419,7 +420,44 @@ Ladoo 使用结构化 JSON 对象 `arch` 替代 Odoo 传统 XML，直接驱动 V
 
 ---
 
-## 9. 持久化审批流（Laravel for Go Durable Workflow）
+## 9. 国际化与语言包开发规范（Odoo 风格 `i18n`）
+
+Ladoo 采用与 Odoo 一致的国际化机制：**源码默认英文（`en_US`），按需加载语言包（`zh_CN`、`ja_JP` 等）**。
+
+### 9.1 第三方插件提供翻译的 2 种方式
+
+- **方式一（推荐，同 Odoo `<module>/i18n/` 目录）**：在插件目录下新增 `i18n/<lang>.json`（参考自带示例 `backend/extra_addons/cms_blog/i18n/zh_CN.json`）：
+  ```json
+  {
+    "code": "zh_CN",
+    "name": "Chinese (Simplified)",
+    "native_name": "简体中文",
+    "messages": {
+      "Helpdesk": "工单支持",
+      "Ticket Title": "工单标题",
+      "Mark Solved": "标记解决"
+    }
+  }
+  ```
+- **方式二（单文件声明式插件）**：直接在 `manifest.json` 根级添加 `"translations"` 字段：
+  ```json
+  "translations": {
+    "zh_CN": {
+      "Helpdesk": "工单支持",
+      "Ticket Title": "工单标题"
+    }
+  }
+  ```
+
+### 9.2 语言包加载与运行时翻译
+
+- 系统默认激活 `en_US`（存储在 `res_lang` 表，可在 **Settings → Languages** 查看）。
+- 用户点击顶栏地球图标或调用 `POST /api/v1/i18n/languages/{code}/load` / `POST /api/v1/i18n/switch` 时，内核会自动合并核心 `backend/i18n/<code>.json` 与所有 `LADOO_ADDONS_PATHS/*/i18n/<code>.json`，持久化 `res_lang.active = true` 和 `res_users.lang`。
+- 运行时 `GetMenuTree`、`ListActionsForEnv`、`GetViews`、`ListModulesForLang` 会根据 `env.Lang`（或请求头 `X-Lang`）动态翻译，不污染内存中的英文源元数据，支持多用户并发使用不同语言。
+
+---
+
+## 10. 持久化审批流（Laravel for Go Durable Workflow）
 
 对于需要跨天等待人工审批、且要求进程重启不丢失状态的业务（参考 `backend/workflows/approve_sale_order.go`）：
 

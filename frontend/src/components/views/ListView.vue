@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ArrowUpDown, Trash2 } from 'lucide-vue-next'
 import type { FieldSpec, ViewBundle } from '@/types/odoo'
 import { useSessionStore } from '@/stores/session'
+import { useI18n } from '@/i18n'
 
 const props = defineProps<{
   bundle: ViewBundle
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionStore()
+const { t } = useI18n()
 const selectedIds = ref<number[]>([])
 const sortField = ref<string>('')
 const sortDir = ref<'asc' | 'desc'>('asc')
@@ -99,14 +101,14 @@ function formatCell(field: FieldSpec, val: unknown): string {
       v-if="selectedIds.length > 0"
       class="px-4 py-2 bg-[#714B67]/8 border-b border-[#714B67]/20 flex items-center justify-between text-xs"
     >
-      <span class="font-medium text-[#714B67]">已选择 {{ selectedIds.length }} 条记录</span>
+      <span class="font-medium text-[#714B67]">{{ selectedIds.length }} {{ t('ui.selected_count') }}</span>
       <button
         type="button"
         class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1 transition cursor-pointer"
         @click="emit('delete', [...selectedIds]); selectedIds = []"
       >
         <Trash2 class="w-3.5 h-3.5" />
-        删除所选
+        {{ t('ui.delete_selected') }}
       </button>
     </div>
 
@@ -139,13 +141,13 @@ function formatCell(field: FieldSpec, val: unknown): string {
         <tbody class="divide-y divide-slate-100 text-[13px]">
           <tr v-if="loading && records.length === 0">
             <td :colspan="columns.length + 1" class="px-4 py-12 text-center text-slate-400 text-xs">
-              正在加载元数据与记录...
+              {{ t('ui.loading') }}
             </td>
           </tr>
 
           <tr v-else-if="sortedRecords.length === 0">
             <td :colspan="columns.length + 1" class="px-4 py-12 text-center text-slate-400 text-xs">
-              当前公司与筛选条件下暂无数据，点击左上角「新建」创建第一条记录。
+              {{ t('ui.empty_records') }}
             </td>
           </tr>
 
@@ -185,7 +187,7 @@ function formatCell(field: FieldSpec, val: unknown): string {
                 class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium"
                 :class="row[col.name] ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
               >
-                {{ row[col.name] ? '是' : '否' }}
+                {{ row[col.name] ? t('ui.yes') : t('ui.no') }}
               </span>
 
               <!-- Many2one Company badge -->

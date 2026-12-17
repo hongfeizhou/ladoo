@@ -22,8 +22,8 @@ func (a *Addon) Manifest() odoo.Manifest {
 		Category:    "Hidden / Kernel",
 		Source:      "official",
 		Tags:        []string{"erp", "core", "rbac", "multi-company", "go", "laravel"},
-		Summary:     "Ladoo 核心内核：多公司、用户与 RBAC 权限组、联系人主数据、动态模型与视图元数据引擎",
-		Description: "Provides res.company, res.users, res.groups, res.partner, ir.model, ir.ui.view, ir.model.access, and ir.rule.",
+		Summary:     "Core kernel: multi-company, users & RBAC groups, contacts master data, languages, dynamic models & views engine",
+		Description: "Provides res.company, res.users, res.groups, res.partner, res.lang, ir.model, ir.ui.view, ir.model.access, and ir.rule.",
 		Author:      "Ladoo Official",
 		Depends:     []string{},
 		AutoInstall: true,
@@ -38,78 +38,102 @@ func (a *Addon) Models() []*odoo.ModelSpec {
 		{
 			Name:         "res.partner",
 			TableName:    "res_partner",
-			Description:  "联系人 / 客户 / 供应商",
+			Description:  "Contacts",
 			RecName:      "name",
 			Order:        "id desc",
 			MultiCompany: true,
 			AuditTrack:   true,
 			Fields: []odoo.FieldSpec{
 				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true, Sortable: true},
-				{Name: "name", Label: "名称", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
-				{Name: "is_company", Label: "是否公司", Type: odoo.FieldBoolean, Store: true, Default: false},
+				{Name: "name", Label: "Name", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
+				{Name: "is_company", Label: "Is a Company", Type: odoo.FieldBoolean, Store: true, Default: false},
 				{
-					Name: "partner_type", Label: "业务类型", Type: odoo.FieldSelection, Store: true, Default: "customer", Sortable: true,
+					Name: "partner_type", Label: "Partner Type", Type: odoo.FieldSelection, Store: true, Default: "customer", Sortable: true,
 					Selection: []odoo.SelectionOption{
-						{Key: "customer", Label: "客户", Color: "emerald"},
-						{Key: "vendor", Label: "供应商", Color: "amber"},
-						{Key: "both", Label: "客户 & 供应商", Color: "indigo"},
+						{Key: "customer", Label: "Customer", Color: "emerald"},
+						{Key: "vendor", Label: "Vendor", Color: "amber"},
+						{Key: "both", Label: "Customer & Vendor", Color: "indigo"},
 					},
 				},
-				{Name: "email", Label: "邮箱", Type: odoo.FieldChar, Store: true, Searchable: true},
-				{Name: "phone", Label: "电话", Type: odoo.FieldChar, Store: true, Searchable: true},
-				{Name: "mobile", Label: "手机", Type: odoo.FieldChar, Store: true},
-				{Name: "job_title", Label: "职位", Type: odoo.FieldChar, Store: true},
-				{Name: "city", Label: "城市", Type: odoo.FieldChar, Store: true, Sortable: true, Searchable: true},
-				{Name: "country", Label: "国家/地区", Type: odoo.FieldChar, Store: true, Default: "中国"},
-				{Name: "website", Label: "网站", Type: odoo.FieldChar, Store: true},
-				{Name: "vat", Label: "税号", Type: odoo.FieldChar, Store: true},
-				{Name: "comment", Label: "内部备注", Type: odoo.FieldText, Store: true},
-				{Name: "active", Label: "启用", Type: odoo.FieldBoolean, Store: true, Default: true},
-				{Name: "company_id", Label: "所属公司", Type: odoo.FieldMany2One, Relation: "res.company", Store: true, Sortable: true},
+				{Name: "email", Label: "Email", Type: odoo.FieldChar, Store: true, Searchable: true},
+				{Name: "phone", Label: "Phone", Type: odoo.FieldChar, Store: true, Searchable: true},
+				{Name: "mobile", Label: "Mobile", Type: odoo.FieldChar, Store: true},
+				{Name: "job_title", Label: "Job Position", Type: odoo.FieldChar, Store: true},
+				{Name: "city", Label: "City", Type: odoo.FieldChar, Store: true, Sortable: true, Searchable: true},
+				{Name: "country", Label: "Country", Type: odoo.FieldChar, Store: true, Default: "China"},
+				{Name: "website", Label: "Website", Type: odoo.FieldChar, Store: true},
+				{Name: "vat", Label: "Tax ID", Type: odoo.FieldChar, Store: true},
+				{Name: "comment", Label: "Internal Notes", Type: odoo.FieldText, Store: true},
+				{Name: "active", Label: "Active", Type: odoo.FieldBoolean, Store: true, Default: true},
+				{Name: "company_id", Label: "Company", Type: odoo.FieldMany2One, Relation: "res.company", Store: true, Sortable: true},
 			},
 		},
 		{
 			Name:         "res.company",
 			TableName:    "res_company",
-			Description:  "公司实体",
+			Description:  "Companies",
 			RecName:      "name",
 			Order:        "id asc",
 			MultiCompany: false,
 			AuditTrack:   true,
 			Fields: []odoo.FieldSpec{
 				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true, Sortable: true},
-				{Name: "name", Label: "公司名称", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
-				{Name: "code", Label: "公司代码", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
-				{Name: "currency", Label: "本位币", Type: odoo.FieldChar, Store: true, Default: "CNY"},
-				{Name: "email", Label: "企业邮箱", Type: odoo.FieldChar, Store: true},
-				{Name: "phone", Label: "联系电话", Type: odoo.FieldChar, Store: true},
-				{Name: "city", Label: "所在城市", Type: odoo.FieldChar, Store: true},
-				{Name: "active", Label: "启用", Type: odoo.FieldBoolean, Store: true, Default: true},
+				{Name: "name", Label: "Company Name", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
+				{Name: "code", Label: "Company Code", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
+				{Name: "currency", Label: "Currency", Type: odoo.FieldChar, Store: true, Default: "CNY"},
+				{Name: "email", Label: "Email", Type: odoo.FieldChar, Store: true},
+				{Name: "phone", Label: "Phone", Type: odoo.FieldChar, Store: true},
+				{Name: "city", Label: "City", Type: odoo.FieldChar, Store: true},
+				{Name: "active", Label: "Active", Type: odoo.FieldBoolean, Store: true, Default: true},
 			},
 		},
 		{
 			Name:         "res.users",
 			TableName:    "res_users",
-			Description:  "系统用户",
+			Description:  "Users",
 			RecName:      "name",
 			Order:        "id asc",
 			MultiCompany: true,
 			AuditTrack:   true,
 			Fields: []odoo.FieldSpec{
 				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true, Sortable: true},
-				{Name: "name", Label: "姓名", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
-				{Name: "login", Label: "登录账号", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
-				{Name: "email", Label: "邮箱", Type: odoo.FieldChar, Store: true, Searchable: true},
-				{Name: "is_superuser", Label: "超级管理员", Type: odoo.FieldBoolean, Store: true, Default: false, Groups: []string{"base.group_system"}},
-				{Name: "company_id", Label: "默认公司", Type: odoo.FieldMany2One, Relation: "res.company", Store: true},
-				{Name: "lang", Label: "语言", Type: odoo.FieldChar, Store: true, Default: "zh_CN"},
-				{Name: "active", Label: "启用", Type: odoo.FieldBoolean, Store: true, Default: true},
+				{Name: "name", Label: "Name", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
+				{Name: "login", Label: "Login", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
+				{Name: "email", Label: "Email", Type: odoo.FieldChar, Store: true, Searchable: true},
+				{Name: "is_superuser", Label: "Superuser", Type: odoo.FieldBoolean, Store: true, Default: false, Groups: []string{"base.group_system"}},
+				{Name: "company_id", Label: "Default Company", Type: odoo.FieldMany2One, Relation: "res.company", Store: true},
+				{
+					Name: "lang", Label: "Language", Type: odoo.FieldSelection, Store: true, Default: "en_US",
+					Selection: []odoo.SelectionOption{
+						{Key: "en_US", Label: "English (US)", Color: "blue"},
+						{Key: "zh_CN", Label: "Chinese (Simplified)", Color: "emerald"},
+						{Key: "ja_JP", Label: "Japanese", Color: "indigo"},
+					},
+				},
+				{Name: "active", Label: "Active", Type: odoo.FieldBoolean, Store: true, Default: true},
+			},
+		},
+		{
+			Name:         "res.lang",
+			TableName:    "res_lang",
+			Description:  "Languages",
+			RecName:      "name",
+			Order:        "is_default desc, code asc",
+			MultiCompany: false,
+			Fields: []odoo.FieldSpec{
+				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true},
+				{Name: "code", Label: "Locale Code", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
+				{Name: "name", Label: "Language Name", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
+				{Name: "native_name", Label: "Native Name", Type: odoo.FieldChar, Store: true},
+				{Name: "direction", Label: "Direction", Type: odoo.FieldChar, Store: true, Default: "ltr"},
+				{Name: "active", Label: "Active", Type: odoo.FieldBoolean, Store: true, Default: false},
+				{Name: "is_default", Label: "Default", Type: odoo.FieldBoolean, Readonly: true, Store: true, Default: false},
 			},
 		},
 		{
 			Name:         "res.groups",
 			TableName:    "res_groups",
-			Description:  "RBAC 权限组",
+			Description:  "Access Groups",
 			RecName:      "name",
 			Order:        "id asc",
 			MultiCompany: false,
@@ -117,49 +141,49 @@ func (a *Addon) Models() []*odoo.ModelSpec {
 			Fields: []odoo.FieldSpec{
 				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true, Sortable: true},
 				{Name: "xml_id", Label: "XML ID", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
-				{Name: "name", Label: "权限组名称", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
-				{Name: "category", Label: "分类", Type: odoo.FieldChar, Store: true, Default: "Administration"},
-				{Name: "comment", Label: "说明", Type: odoo.FieldText, Store: true},
+				{Name: "name", Label: "Group Name", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
+				{Name: "category", Label: "Category", Type: odoo.FieldChar, Store: true, Default: "Administration"},
+				{Name: "comment", Label: "Comment", Type: odoo.FieldText, Store: true},
 			},
 		},
 		{
 			Name:         "ir.model.access",
 			TableName:    "ir_model_access",
-			Description:  "模型访问权限矩阵 (ACL)",
+			Description:  "Access Rights (ACL)",
 			RecName:      "name",
 			Order:        "model asc, id asc",
 			MultiCompany: false,
 			Fields: []odoo.FieldSpec{
 				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true},
 				{Name: "xml_id", Label: "XML ID", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
-				{Name: "name", Label: "规则名称", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
-				{Name: "model", Label: "目标模型", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
-				{Name: "group_xml_id", Label: "权限组", Type: odoo.FieldChar, Store: true, Searchable: true},
-				{Name: "perm_read", Label: "读取", Type: odoo.FieldBoolean, Store: true, Default: true},
-				{Name: "perm_write", Label: "写入", Type: odoo.FieldBoolean, Store: true, Default: false},
-				{Name: "perm_create", Label: "创建", Type: odoo.FieldBoolean, Store: true, Default: false},
-				{Name: "perm_unlink", Label: "删除", Type: odoo.FieldBoolean, Store: true, Default: false},
+				{Name: "name", Label: "Rule Name", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
+				{Name: "model", Label: "Model", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
+				{Name: "group_xml_id", Label: "Group", Type: odoo.FieldChar, Store: true, Searchable: true},
+				{Name: "perm_read", Label: "Read", Type: odoo.FieldBoolean, Store: true, Default: true},
+				{Name: "perm_write", Label: "Write", Type: odoo.FieldBoolean, Store: true, Default: false},
+				{Name: "perm_create", Label: "Create", Type: odoo.FieldBoolean, Store: true, Default: false},
+				{Name: "perm_unlink", Label: "Delete", Type: odoo.FieldBoolean, Store: true, Default: false},
 			},
 		},
 		{
 			Name:         "ir.rule",
 			TableName:    "ir_rule",
-			Description:  "行级记录规则 (Record Rules)",
+			Description:  "Record Rules",
 			RecName:      "name",
 			Order:        "model asc, id asc",
 			MultiCompany: false,
 			Fields: []odoo.FieldSpec{
 				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true},
 				{Name: "xml_id", Label: "XML ID", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
-				{Name: "name", Label: "规则名称", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
-				{Name: "model", Label: "目标模型", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
-				{Name: "group_xml_id", Label: "权限组", Type: odoo.FieldChar, Store: true},
-				{Name: "global", Label: "全局规则", Type: odoo.FieldBoolean, Store: true, Default: false},
-				{Name: "domain_force", Label: "Domain 过滤表达式", Type: odoo.FieldJSON, Store: true},
-				{Name: "perm_read", Label: "读", Type: odoo.FieldBoolean, Store: true, Default: true},
-				{Name: "perm_write", Label: "写", Type: odoo.FieldBoolean, Store: true, Default: true},
-				{Name: "perm_create", Label: "增", Type: odoo.FieldBoolean, Store: true, Default: true},
-				{Name: "perm_unlink", Label: "删", Type: odoo.FieldBoolean, Store: true, Default: true},
+				{Name: "name", Label: "Rule Name", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
+				{Name: "model", Label: "Model", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
+				{Name: "group_xml_id", Label: "Group", Type: odoo.FieldChar, Store: true},
+				{Name: "global", Label: "Global", Type: odoo.FieldBoolean, Store: true, Default: false},
+				{Name: "domain_force", Label: "Domain Expression", Type: odoo.FieldJSON, Store: true},
+				{Name: "perm_read", Label: "Read", Type: odoo.FieldBoolean, Store: true, Default: true},
+				{Name: "perm_write", Label: "Write", Type: odoo.FieldBoolean, Store: true, Default: true},
+				{Name: "perm_create", Label: "Create", Type: odoo.FieldBoolean, Store: true, Default: true},
+				{Name: "perm_unlink", Label: "Delete", Type: odoo.FieldBoolean, Store: true, Default: true},
 			},
 		},
 	}
@@ -172,9 +196,9 @@ func (a *Addon) Views() []odoo.ViewSpec {
 			Arch: map[string]any{
 				"columns": []string{"name", "partner_type", "email", "phone", "city", "company_id", "active"},
 				"filters": []map[string]any{
-					{"name": "customers", "label": "仅客户", "domain": []any{[]any{"partner_type", "in", []any{"customer", "both"}}}},
-					{"name": "vendors", "label": "仅供应商", "domain": []any{[]any{"partner_type", "in", []any{"vendor", "both"}}}},
-					{"name": "companies", "label": "企业客户", "domain": []any{[]any{"is_company", "=", true}}},
+					{"name": "customers", "label": "Customers", "domain": []any{[]any{"partner_type", "in", []any{"customer", "both"}}}},
+					{"name": "vendors", "label": "Vendors", "domain": []any{[]any{"partner_type", "in", []any{"vendor", "both"}}}},
+					{"name": "companies", "label": "Companies", "domain": []any{[]any{"is_company", "=", true}}},
 				},
 			},
 		},
@@ -194,11 +218,11 @@ func (a *Addon) Views() []odoo.ViewSpec {
 				"title_field":    "name",
 				"subtitle_field": "job_title",
 				"groups": []map[string]any{
-					{"title": "基本信息", "fields": []string{"is_company", "partner_type", "email", "phone", "mobile"}},
-					{"title": "地址与归属", "fields": []string{"city", "country", "website", "vat", "company_id", "active"}},
+					{"title": "Basic Information", "fields": []string{"is_company", "partner_type", "email", "phone", "mobile"}},
+					{"title": "Address & Ownership", "fields": []string{"city", "country", "website", "vat", "company_id", "active"}},
 				},
 				"tabs": []map[string]any{
-					{"title": "内部备注", "fields": []string{"comment"}},
+					{"title": "Internal Notes", "fields": []string{"comment"}},
 				},
 				"chatter": true,
 			},
@@ -212,8 +236,8 @@ func (a *Addon) Views() []odoo.ViewSpec {
 			Arch: map[string]any{
 				"title_field": "name",
 				"groups": []map[string]any{
-					{"title": "公司档案", "fields": []string{"code", "currency", "city"}},
-					{"title": "联系方式", "fields": []string{"email", "phone", "active"}},
+					{"title": "Company Profile", "fields": []string{"code", "currency", "city"}},
+					{"title": "Contact Details", "fields": []string{"email", "phone", "active"}},
 				},
 			},
 		},
@@ -226,8 +250,22 @@ func (a *Addon) Views() []odoo.ViewSpec {
 			Arch: map[string]any{
 				"title_field": "name",
 				"groups": []map[string]any{
-					{"title": "账号凭证", "fields": []string{"login", "email", "lang"}},
-					{"title": "公司与权限", "fields": []string{"company_id", "is_superuser", "active"}},
+					{"title": "Credentials", "fields": []string{"login", "email", "lang"}},
+					{"title": "Company & Access", "fields": []string{"company_id", "is_superuser", "active"}},
+				},
+			},
+		},
+		{
+			XMLID: "base.view_lang_list", Name: "res.lang.list", Model: "res.lang", Type: odoo.ViewList, Priority: 10,
+			Arch: map[string]any{"columns": []string{"code", "name", "native_name", "direction", "active", "is_default"}},
+		},
+		{
+			XMLID: "base.view_lang_form", Name: "res.lang.form", Model: "res.lang", Type: odoo.ViewForm, Priority: 10,
+			Arch: map[string]any{
+				"title_field": "name",
+				"groups": []map[string]any{
+					{"title": "Locale Settings", "fields": []string{"code", "native_name", "direction"}},
+					{"title": "Status", "fields": []string{"active", "is_default"}},
 				},
 			},
 		},
@@ -240,8 +278,8 @@ func (a *Addon) Views() []odoo.ViewSpec {
 			Arch: map[string]any{
 				"title_field": "name",
 				"groups": []map[string]any{
-					{"title": "组定义", "fields": []string{"xml_id", "category"}},
-					{"title": "说明", "fields": []string{"comment"}},
+					{"title": "Group Definition", "fields": []string{"xml_id", "category"}},
+					{"title": "Notes", "fields": []string{"comment"}},
 				},
 			},
 		},
@@ -254,8 +292,8 @@ func (a *Addon) Views() []odoo.ViewSpec {
 			Arch: map[string]any{
 				"title_field": "name",
 				"groups": []map[string]any{
-					{"title": "绑定对象", "fields": []string{"xml_id", "model", "group_xml_id"}},
-					{"title": "CRUD 权限", "fields": []string{"perm_read", "perm_write", "perm_create", "perm_unlink"}},
+					{"title": "Target", "fields": []string{"xml_id", "model", "group_xml_id"}},
+					{"title": "CRUD Permissions", "fields": []string{"perm_read", "perm_write", "perm_create", "perm_unlink"}},
 				},
 			},
 		},
@@ -268,11 +306,11 @@ func (a *Addon) Views() []odoo.ViewSpec {
 			Arch: map[string]any{
 				"title_field": "name",
 				"groups": []map[string]any{
-					{"title": "规则范围", "fields": []string{"xml_id", "model", "group_xml_id", "global"}},
-					{"title": "生效操作", "fields": []string{"perm_read", "perm_write", "perm_create", "perm_unlink"}},
+					{"title": "Scope", "fields": []string{"xml_id", "model", "group_xml_id", "global"}},
+					{"title": "Operations", "fields": []string{"perm_read", "perm_write", "perm_create", "perm_unlink"}},
 				},
 				"tabs": []map[string]any{
-					{"title": "Domain 表达式", "fields": []string{"domain_force"}},
+					{"title": "Domain Expression", "fields": []string{"domain_force"}},
 				},
 			},
 		},
@@ -283,28 +321,30 @@ func (a *Addon) Actions() []odoo.ActionSpec {
 	return []odoo.ActionSpec{
 		{
 			XMLID:     "base.action_partner",
-			Name:      "联系人",
+			Name:      "Contacts",
 			ResModel:  "res.partner",
 			ViewModes: []odoo.ViewType{odoo.ViewKanban, odoo.ViewList, odoo.ViewForm},
-			Help:      "统一管理客户、供应商与企业联系人，自动遵循多公司隔离规则。",
+			Help:      "Manage customers, vendors, and corporate contacts with automatic multi-company isolation.",
 		},
-		{XMLID: "base.action_company", Name: "公司管理", ResModel: "res.company", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
-		{XMLID: "base.action_users", Name: "用户管理", ResModel: "res.users", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
-		{XMLID: "base.action_groups", Name: "RBAC 权限组", ResModel: "res.groups", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
-		{XMLID: "base.action_acl", Name: "模型访问权限 (ir.model.access)", ResModel: "ir.model.access", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
-		{XMLID: "base.action_rules", Name: "行级记录规则 (ir.rule)", ResModel: "ir.rule", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
+		{XMLID: "base.action_company", Name: "Companies", ResModel: "res.company", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
+		{XMLID: "base.action_users", Name: "Users", ResModel: "res.users", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
+		{XMLID: "base.action_languages", Name: "Languages", ResModel: "res.lang", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
+		{XMLID: "base.action_groups", Name: "Access Groups", ResModel: "res.groups", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
+		{XMLID: "base.action_acl", Name: "Access Rights (ACL)", ResModel: "ir.model.access", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
+		{XMLID: "base.action_rules", Name: "Record Rules", ResModel: "ir.rule", ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm}},
 	}
 }
 
 func (a *Addon) Menus() []odoo.MenuSpec {
 	return []odoo.MenuSpec{
-		{XMLID: "base.menu_contacts_root", Name: "联系人", ActionXMLID: "base.action_partner", Sequence: 10, Icon: "users", WebIconColor: "#0F766E"},
-		{XMLID: "base.menu_settings_root", Name: "系统设置", ActionXMLID: "base.action_company", Sequence: 90, Icon: "settings", WebIconColor: "#475569", Groups: []string{"base.group_system"}},
-		{XMLID: "base.menu_companies", Name: "多公司管理", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_company", Sequence: 10},
-		{XMLID: "base.menu_users", Name: "用户列表", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_users", Sequence: 20},
-		{XMLID: "base.menu_groups", Name: "RBAC 权限组", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_groups", Sequence: 30},
-		{XMLID: "base.menu_acl", Name: "访问控制矩阵 (ACL)", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_acl", Sequence: 40},
-		{XMLID: "base.menu_rules", Name: "记录规则 (ir.rule)", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_rules", Sequence: 50},
+		{XMLID: "base.menu_contacts_root", Name: "Contacts", ActionXMLID: "base.action_partner", Sequence: 10, Icon: "users", WebIconColor: "#0F766E"},
+		{XMLID: "base.menu_settings_root", Name: "Settings", ActionXMLID: "base.action_company", Sequence: 90, Icon: "settings", WebIconColor: "#475569", Groups: []string{"base.group_system"}},
+		{XMLID: "base.menu_companies", Name: "Companies", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_company", Sequence: 10},
+		{XMLID: "base.menu_users", Name: "Users", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_users", Sequence: 20},
+		{XMLID: "base.menu_languages", Name: "Languages", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_languages", Sequence: 25},
+		{XMLID: "base.menu_groups", Name: "Access Groups", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_groups", Sequence: 30},
+		{XMLID: "base.menu_acl", Name: "Access Rights (ACL)", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_acl", Sequence: 40},
+		{XMLID: "base.menu_rules", Name: "Record Rules", ParentXMLID: "base.menu_settings_root", ActionXMLID: "base.action_rules", Sequence: 50},
 	}
 }
 
@@ -314,6 +354,8 @@ func (a *Addon) AccessRules() []odoo.AccessRuleSpec {
 		{XMLID: "base.acl_partner_sys", Name: "res.partner admin", Model: "res.partner", GroupXMLID: "base.group_system", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true},
 		{XMLID: "base.acl_company_user", Name: "res.company read", Model: "res.company", GroupXMLID: "base.group_user", PermRead: true},
 		{XMLID: "base.acl_company_sys", Name: "res.company admin", Model: "res.company", GroupXMLID: "base.group_system", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true},
+		{XMLID: "base.acl_lang_user", Name: "res.lang read", Model: "res.lang", GroupXMLID: "base.group_user", PermRead: true},
+		{XMLID: "base.acl_lang_sys", Name: "res.lang admin", Model: "res.lang", GroupXMLID: "base.group_system", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: false},
 		{XMLID: "base.acl_users_sys", Name: "res.users admin", Model: "res.users", GroupXMLID: "base.group_system", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true},
 		{XMLID: "base.acl_groups_sys", Name: "res.groups admin", Model: "res.groups", GroupXMLID: "base.group_system", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true},
 		{XMLID: "base.acl_acl_sys", Name: "ir.model.access admin", Model: "ir.model.access", GroupXMLID: "base.group_system", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true},
@@ -325,7 +367,7 @@ func (a *Addon) RecordRules() []odoo.RecordRuleSpec {
 	return []odoo.RecordRuleSpec{
 		{
 			XMLID:  "base.rule_partner_multi_company",
-			Name:   "联系人多公司隔离规则",
+			Name:   "Contacts Multi-Company Isolation",
 			Model:  "res.partner",
 			Global: true,
 			DomainForce: []any{
@@ -355,9 +397,9 @@ func (a *Addon) SeedData(ctx context.Context, env *odoo.Env) error {
 	_, _ = db.Exec(ctx, `
 		INSERT INTO res_groups (id, xml_id, name, category, comment, created_at, updated_at)
 		VALUES
-			(1, 'base.group_system', '系统管理员 (Settings)', 'Administration', '拥有模块管理、动态模型、ACL 与全公司配置权限', NOW(), NOW()),
-			(2, 'base.group_user', '内部员工 (Internal User)', 'User Types', '基础业务访问权限，受行级记录规则约束', NOW(), NOW()),
-			(3, 'crm.group_sales_manager', 'CRM 销售经理', 'Sales / CRM', '可查看并管理所在公司全部商机与持久审批流', NOW(), NOW())
+			(1, 'base.group_system', 'Administration / Settings', 'Administration', 'Full access to Apps, Studio, ACLs, and multi-company settings', NOW(), NOW()),
+			(2, 'base.group_user', 'Internal User', 'User Types', 'Standard internal access governed by ACLs and record rules', NOW(), NOW()),
+			(3, 'crm.group_sales_manager', 'CRM Sales Manager', 'Sales / CRM', 'Manage all opportunities, quotations, and approval workflows', NOW(), NOW())
 		ON CONFLICT (xml_id) DO NOTHING
 	`)
 	_, _ = db.Exec(ctx, `SELECT setval(pg_get_serial_sequence('res_groups', 'id'), COALESCE((SELECT MAX(id) FROM res_groups), 1))`)
@@ -374,8 +416,8 @@ func (a *Addon) SeedData(ctx context.Context, env *odoo.Env) error {
 	_, _ = db.Exec(ctx, `
 		INSERT INTO res_users (id, login, name, email, password_hash, is_superuser, active, company_id, allowed_company_ids, lang, avatar_color, created_at, updated_at)
 		VALUES
-			(1, 'admin', '陈明 (Admin)', 'admin@gooo.local', ?, true, true, 1, '[1, 2]'::jsonb, 'zh_CN', '#714B67', NOW(), NOW()),
-			(2, 'demo', '林悦 (华南业务)', 'demo@gooo.local', ?, false, true, 2, '[2]'::jsonb, 'zh_CN', '#0F766E', NOW(), NOW())
+			(1, 'admin', '陈明 (Admin)', 'admin@gooo.local', ?, true, true, 1, '[1, 2]'::jsonb, 'en_US', '#714B67', NOW(), NOW()),
+			(2, 'demo', '林悦 (华南业务)', 'demo@gooo.local', ?, false, true, 2, '[2]'::jsonb, 'en_US', '#0F766E', NOW(), NOW())
 		ON CONFLICT (login) DO NOTHING
 	`, adminHash, demoHash)
 	_, _ = db.Exec(ctx, `SELECT setval(pg_get_serial_sequence('res_users', 'id'), COALESCE((SELECT MAX(id) FROM res_users), 1))`)

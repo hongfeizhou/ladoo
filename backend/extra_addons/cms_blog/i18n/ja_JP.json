@@ -1,0 +1,26 @@
+{
+  "code": "ja_JP",
+  "name": "Japanese",
+  "native_name": "日本語",
+  "messages": {
+    "CMS Blog & Articles": "CMS ブログ・記事管理",
+    "CMS Blog": "CMS ブログ",
+    "Blog Posts": "記事一覧",
+    "Title": "タイトル",
+    "Author": "著者",
+    "Summary": "要約",
+    "Content (Markdown)": "本文 (Markdown)",
+    "Draft": "下書き",
+    "In Review": "レビュー中",
+    "Published": "公開済み",
+    "Archived": "アーカイブ",
+    "Drafts": "下書き",
+    "Submit for Review": "レビュー申請",
+    "Publish": "公開する",
+    "Archive": "アーカイブ",
+    "Reset to Draft": "下書きに戻す",
+    "Publishing": "公開情報",
+    "Status & Ownership": "ステータスと所属",
+    "Article Body": "記事本文"
+  }
+}

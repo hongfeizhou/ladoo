@@ -17,6 +17,20 @@ type Registry struct {
 	menus       map[string]odoo.MenuSpec
 	accessRules map[string][]odoo.AccessRuleSpec
 	recordRules map[string][]odoo.RecordRuleSpec
+	translator  func(lang, text string) string
+}
+
+func (r *Registry) SetTranslator(fn func(lang, text string) string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.translator = fn
+}
+
+func (r *Registry) trLocked(env *odoo.Env, s string) string {
+	if r.translator == nil || env == nil || env.Lang == "" || env.Lang == "en_US" || s == "" {
+		return s
+	}
+	return r.translator(env.Lang, s)
 }
 
 func New() *Registry {
@@ -201,17 +215,32 @@ func (r *Registry) ListModels() []*odoo.ModelSpec {
 }
 
 func (r *Registry) GetAction(xmlID string) (odoo.ActionSpec, bool) {
+	return r.GetActionForEnv(nil, xmlID)
+}
+
+func (r *Registry) GetActionForEnv(env *odoo.Env, xmlID string) (odoo.ActionSpec, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	a, ok := r.actions[xmlID]
-	return a, ok
+	if !ok {
+		return a, false
+	}
+	a.Name = r.trLocked(env, a.Name)
+	a.Help = r.trLocked(env, a.Help)
+	return a, true
 }
 
 func (r *Registry) ListActions() []odoo.ActionSpec {
+	return r.ListActionsForEnv(nil)
+}
+
+func (r *Registry) ListActionsForEnv(env *odoo.Env) []odoo.ActionSpec {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	list := make([]odoo.ActionSpec, 0, len(r.actions))
 	for _, a := range r.actions {
+		a.Name = r.trLocked(env, a.Name)
+		a.Help = r.trLocked(env, a.Help)
 		list = append(list, a)
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].XMLID < list[j].XMLID })
@@ -276,29 +305,116 @@ func (r *Registry) GetViews(env *odoo.Env, modelName string) (map[string]any, er
 				continue
 			}
 		}
-		visibleFields[f.Name] = f
-		orderedFields = append(orderedFields, f)
+		copied := f
+		copied.Label = r.trLocked(env, f.Label)
+		copied.Help = r.trLocked(env, f.Help)
+		if len(f.Selection) > 0 {
+			sels := make([]odoo.SelectionOption, len(f.Selection))
+			for i, opt := range f.Selection {
+				opt.Label = r.trLocked(env, opt.Label)
+				sels[i] = opt
+			}
+			copied.Selection = sels
+		}
+		visibleFields[copied.Name] = copied
+		orderedFields = append(orderedFields, copied)
+	}
+
+	workflow := make([]odoo.StateAction, len(model.Workflow))
+	for i, wf := range model.Workflow {
+		wf.Label = r.trLocked(env, wf.Label)
+		workflow[i] = wf
 	}
 
 	viewsByType := make(map[odoo.ViewType]odoo.ViewSpec)
 	for _, v := range r.viewsByMod[modelName] {
 		if _, exists := viewsByType[v.Type]; !exists {
-			viewsByType[v.Type] = v
+			cv := v
+			cv.Arch = r.translateViewArchLocked(env, v.Arch)
+			viewsByType[v.Type] = cv
 		}
 	}
 
 	return map[string]any{
 		"model":         model.Name,
-		"description":   model.Description,
+		"description":   r.trLocked(env, model.Description),
 		"rec_name":      model.RecName,
 		"order":         model.Order,
 		"multi_company": model.MultiCompany,
 		"state_field":   model.StateField,
-		"workflow":      model.Workflow,
+		"workflow":      workflow,
 		"fields":        visibleFields,
 		"field_list":    orderedFields,
 		"views":         viewsByType,
 	}, nil
+}
+
+func (r *Registry) translateViewArchLocked(env *odoo.Env, arch map[string]any) map[string]any {
+	if len(arch) == 0 {
+		return arch
+	}
+	out := make(map[string]any, len(arch))
+	for k, v := range arch {
+		switch k {
+		case "groups", "tabs":
+			out[k] = r.translateTitledMapSliceLocked(env, v, "title")
+		case "filters":
+			out[k] = r.translateTitledMapSliceLocked(env, v, "label")
+		case "one2many":
+			if m, ok := v.(map[string]any); ok {
+				cp := make(map[string]any, len(m))
+				for mk, mv := range m {
+					cp[mk] = mv
+				}
+				if t, ok := cp["title"].(string); ok {
+					cp["title"] = r.trLocked(env, t)
+				}
+				out[k] = cp
+			} else {
+				out[k] = v
+			}
+		default:
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func (r *Registry) translateTitledMapSliceLocked(env *odoo.Env, raw any, key string) any {
+	switch s := raw.(type) {
+	case []map[string]any:
+		out := make([]map[string]any, len(s))
+		for i, item := range s {
+			cp := make(map[string]any, len(item))
+			for mk, mv := range item {
+				cp[mk] = mv
+			}
+			if txt, ok := cp[key].(string); ok {
+				cp[key] = r.trLocked(env, txt)
+			}
+			out[i] = cp
+		}
+		return out
+	case []any:
+		out := make([]any, len(s))
+		for i, elem := range s {
+			if item, ok := elem.(map[string]any); ok {
+				cp := make(map[string]any, len(item))
+				for mk, mv := range item {
+					cp[mk] = mv
+				}
+				if txt, ok := cp[key].(string); ok {
+					cp[key] = r.trLocked(env, txt)
+				}
+				out[i] = cp
+			} else {
+				out[i] = elem
+			}
+		}
+		return out
+	default:
+		return raw
+	}
 }
 
 func (r *Registry) GetMenuTree(env *odoo.Env) []*odoo.MenuNode {
@@ -321,7 +437,7 @@ func (r *Registry) GetMenuTree(env *odoo.Env) []*odoo.MenuNode {
 		}
 		nodes[m.XMLID] = &odoo.MenuNode{
 			XMLID:        m.XMLID,
-			Name:         m.Name,
+			Name:         r.trLocked(env, m.Name),
 			ActionXMLID:  m.ActionXMLID,
 			Sequence:     m.Sequence,
 			Icon:         m.Icon,

@@ -14,6 +14,7 @@ WORKDIR /app
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=builder /gooo /app/gooo
 COPY .env.example /app/.env.example
+COPY i18n /app/i18n
 COPY extra_addons /app/extra_addons
 COPY resources /app/resources
 COPY public /app/public

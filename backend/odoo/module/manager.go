@@ -34,11 +34,25 @@ type ModuleInfo struct {
 }
 
 type Manager struct {
-	mu          sync.RWMutex
-	addons      map[string]odoo.Addon
-	states      map[string]ModuleState
-	addonsPaths []string
-	registry    *registry.Registry
+	mu                    sync.RWMutex
+	addons                map[string]odoo.Addon
+	states                map[string]ModuleState
+	addonsPaths           []string
+	registry              *registry.Registry
+	translator            func(lang, text string) string
+	inlineTranslationSink func(lang string, msgs map[string]string)
+}
+
+func (m *Manager) SetTranslator(fn func(lang, text string) string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.translator = fn
+}
+
+func (m *Manager) SetInlineTranslationSink(fn func(lang string, msgs map[string]string)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.inlineTranslationSink = fn
 }
 
 func NewManager(reg *registry.Registry) *Manager {
@@ -98,6 +112,14 @@ func (m *Manager) Register(addon odoo.Addon) {
 			m.states[manifest.Name] = StateInstalled
 		} else {
 			m.states[manifest.Name] = StateUninstalled
+		}
+	}
+	sink := m.inlineTranslationSink
+	if sink != nil {
+		if da, ok := addon.(*DeclarativeAddon); ok {
+			for lang, msgs := range da.InlineTranslations() {
+				sink(lang, msgs)
+			}
 		}
 	}
 }
@@ -416,12 +438,26 @@ func (m *Manager) Uninstall(ctx context.Context, name string) error {
 }
 
 func (m *Manager) ListModules() []ModuleInfo {
+	return m.ListModulesForLang("en_US")
+}
+
+func (m *Manager) ListModulesForLang(lang string) []ModuleInfo {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+
+	tr := func(s string) string {
+		if m.translator == nil || lang == "" || lang == "en_US" || s == "" {
+			return s
+		}
+		return m.translator(lang, s)
+	}
 
 	list := make([]ModuleInfo, 0, len(m.addons))
 	for name, addon := range m.addons {
 		manifest := normalizeManifest(addon.Manifest())
+		manifest.Title = tr(manifest.Title)
+		manifest.Summary = tr(manifest.Summary)
+		manifest.Category = tr(manifest.Category)
 		list = append(list, ModuleInfo{
 			Manifest:   manifest,
 			State:      m.states[name],

@@ -1,0 +1,28 @@
+{
+  "code": "zh_CN",
+  "name": "Chinese (Simplified)",
+  "native_name": "简体中文",
+  "messages": {
+    "CMS Blog & Articles": "CMS 内容与文章发布",
+    "Zero-compile declarative third-party addon loaded from LADOO_ADDONS_PATHS with automatic table creation and publishing workflow": "零 Go 代码声明式第三方插件：仅通过 LADOO_ADDONS_PATHS 扫描 manifest.json 自动建表并生成看板/列表/表单与发布状态机",
+    "CMS Blog": "CMS 内容",
+    "Blog Posts": "文章管理",
+    "Zero-compile CMS Blog addon loaded dynamically from manifest.json.": "由 manifest.json 零编译动态加载的 CMS 文章发布模块。",
+    "Title": "文章标题",
+    "Author": "作者",
+    "Summary": "摘要",
+    "Content (Markdown)": "正文内容 (Markdown)",
+    "Draft": "草稿",
+    "In Review": "待审校",
+    "Published": "已发布",
+    "Archived": "已归档",
+    "Drafts": "草稿箱",
+    "Submit for Review": "提交审校",
+    "Publish": "立即发布",
+    "Archive": "归档下线",
+    "Reset to Draft": "退回草稿",
+    "Publishing": "发布信息",
+    "Status & Ownership": "状态与归属",
+    "Article Body": "正文内容"
+  }
+}

@@ -39,7 +39,8 @@ Follow these non-negotiable rules whenever authoring or generating a Ladoo addon
 4. **Explicit Persistence**: Only fields with `"store": true` are created in PostgreSQL, queried, written, or accepted in Domain filters.
 5. **Soft Deletes Everywhere**: All tables use `deleted_at TIMESTAMPTZ`. Any custom SQL query must include `deleted_at IS NULL`.
 6. **Create Execution Order**: `Engine.Create` runs in this exact order: apply field `default`s → inject `company_id`/`create_uid`/`write_uid` → **run `BeforeCreate`** → validate `required` fields → `INSERT` → run `AfterCreate`. You may hydrate required fields or generate sequences inside `BeforeCreate`.
-7. **No Secrets in Git**: Keep runtime credentials in `.env` (gitignored); commit only `.env.example`.
+7. **English-First Canonical Metadata (Odoo i18n Rule)**: Write all default menu names, action names, field labels, selection labels, workflow button labels, and view group/tab/filter titles in **English (`en_US`)**. Provide translations via language packs (`backend/i18n/<lang>.json`, `<addon>/i18n/<lang>.json`, or `manifest.json` `"translations"`).
+8. **No Secrets in Git**: Keep runtime credentials in `.env` (gitignored); commit only `.env.example`.
 
 ---
 
@@ -278,7 +279,21 @@ In `Registry.RegisterView` (`mergeViewArch`):
 
 ---
 
-## 9. Durable Approval Workflows (Laravel for Go)
+## 9. Internationalization & Language Packs (Odoo-Style `i18n`)
+
+Ladoo follows Odoo's exact i18n model: **English (`en_US`) is the canonical source language**, and additional languages (`zh_CN`, `ja_JP`, etc.) are loaded on demand as language packs tracked in `res_lang`.
+
+- **Per-addon translation files (Recommended)**: Place `<addon>/i18n/<lang>.json` (see `backend/extra_addons/cms_blog/i18n/zh_CN.json`) with `{ "code": "zh_CN", "messages": { "English Source": "Translated" } }`.
+- **Inline declarative translations**: Add `"translations": { "zh_CN": { ... } }` inside `manifest.json`.
+- **Endpoints**:
+  - `GET /api/v1/i18n/languages` — list available & active language packs
+  - `POST /api/v1/i18n/languages/{code}/load` — load & activate a language pack (merges `backend/i18n/<code>.json` + all addon `i18n/<code>.json`)
+  - `POST /api/v1/i18n/switch` — load (if needed), persist `res_users.lang`, and return refreshed menus, actions, and UI translations
+  - Request header `X-Lang: zh_CN` overrides the active language per request without mutating the pure English Registry.
+
+---
+
+## 10. Durable Approval Workflows (Laravel for Go)
 
 For crash- and restart-safe approvals (see `backend/workflows/approve_sale_order.go`):
 1. Define a typed workflow in `backend/workflows/<name>.go` using `workflow.New[In, Out]` and `workflow.WaitWithin[Decision](ctx, token, 72*time.Hour)`.

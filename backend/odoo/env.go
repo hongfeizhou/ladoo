@@ -84,7 +84,7 @@ func (Authenticate) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	user, err := db.SelectOne[userRow](r,
-		`SELECT id, login, name, is_superuser, active, company_id, COALESCE(allowed_company_ids::text, '[1]') AS allowed_company_ids, COALESCE(lang, 'zh_CN') AS lang
+		`SELECT id, login, name, is_superuser, active, company_id, COALESCE(allowed_company_ids::text, '[1]') AS allowed_company_ids, COALESCE(lang, 'en_US') AS lang
 		 FROM res_users
 		 WHERE id = ? AND deleted_at IS NULL`,
 		claims.UID,
@@ -149,6 +149,14 @@ func (Authenticate) Handle(r *web.Request, next web.Next) *web.Response {
 		}
 	}
 
+	activeLang := strings.TrimSpace(user.Lang)
+	if activeLang == "" {
+		activeLang = "en_US"
+	}
+	if headerLang := strings.TrimSpace(r.Header.Get("X-Lang")); headerLang != "" {
+		activeLang = headerLang
+	}
+
 	env := &Env{
 		Ctx:               r.Context(),
 		UID:               user.ID,
@@ -159,7 +167,7 @@ func (Authenticate) Handle(r *web.Request, next web.Next) *web.Response {
 		AllowedCompanyIDs: allowedCompanies,
 		GroupIDs:          groupIDs,
 		GroupXMLIDs:       groupXMLIDs,
-		Lang:              user.Lang,
+		Lang:              activeLang,
 	}
 
 	return next(r.WithContext(WithEnv(r.Context(), env)))

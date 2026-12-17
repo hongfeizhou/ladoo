@@ -103,7 +103,7 @@ watch(
 )
 
 watch(
-  () => store.companyVersion,
+  () => [store.companyVersion, store.langVersion],
   () => {
     loadMetadataAndRecords(false)
   },

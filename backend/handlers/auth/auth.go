@@ -49,7 +49,7 @@ func Store(r *web.Request) *web.Response {
 	user, err := db.SelectOne[userRow](r, `
 		SELECT id, login, name, COALESCE(email, '') AS email, password_hash, is_superuser, company_id,
 		       COALESCE(allowed_company_ids::text, '[1]') AS allowed_company_ids,
-		       COALESCE(lang, 'zh_CN') AS lang, COALESCE(avatar_color, '#714B67') AS avatar_color
+		       COALESCE(lang, 'en_US') AS lang, COALESCE(avatar_color, '#714B67') AS avatar_color
 		FROM res_users
 		WHERE login = ? AND active = true AND deleted_at IS NULL
 	`, form.Login)
@@ -136,9 +136,11 @@ func Session(r *web.Request) *web.Response {
 			"allowed_company_ids": env.AllowedCompanyIDs,
 			"groups":              env.GroupXMLIDs,
 			"lang":                env.Lang,
+			"languages":           k.I18n.ListLanguages(),
+			"translations":        k.I18n.Messages(env.Lang),
 			"companies":           visible,
 			"menus":               k.Registry.GetMenuTree(env),
-			"actions":             k.Registry.ListActions(),
+			"actions":             k.Registry.ListActionsForEnv(env),
 		},
 	})
 }

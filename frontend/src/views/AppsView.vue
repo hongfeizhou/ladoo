@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Boxes, CheckCircle2, Download, RefreshCw, Trash2, GitBranch, Tag, ShieldCheck, Puzzle } from 'lucide-vue-next'
 import { odooApi } from '@/api/client'
 import { useSessionStore } from '@/stores/session'
+import { useI18n } from '@/i18n'
 import type { ModuleInfo } from '@/types/odoo'
 
 const store = useSessionStore()
+const { t } = useI18n()
 const modules = ref<ModuleInfo[]>([])
 const busyModule = ref<string | null>(null)
 const reloading = ref(false)
@@ -88,15 +90,16 @@ async function handleUninstall(name: string) {
 }
 
 onMounted(loadModules)
+watch(() => store.langVersion, loadModules)
 </script>
 
 <template>
   <div class="max-w-6xl mx-auto p-6">
     <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
       <div>
-        <h1 class="text-xl font-bold text-slate-900 tracking-tight">应用中心 (Apps / 官方 &amp; 第三方插件引擎)</h1>
+        <h1 class="text-xl font-bold text-slate-900 tracking-tight">{{ t('ui.apps_title') }}</h1>
         <p class="text-xs text-slate-500 mt-1">
-          官方模块位于 <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-700">backend/addons/</code>，第三方/社区扩展位于 <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-700">backend/extra_addons/</code>
+          {{ t('ui.apps_subtitle') }}
         </p>
       </div>
 
@@ -106,11 +109,10 @@ onMounted(loadModules)
           type="button"
           :disabled="reloading"
           class="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer"
-          title="重新扫描 LADOO_ADDONS_PATHS 中的 manifest.json"
           @click="handleReloadPaths"
         >
           <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': reloading }" />
-          刷新模块列表
+          {{ t('ui.reload_modules') }}
         </button>
 
         <div class="inline-flex rounded-lg border border-slate-200 bg-white p-1 text-xs">
@@ -120,7 +122,7 @@ onMounted(loadModules)
             :class="sourceFilter === 'all' ? 'bg-[#714B67] text-white' : 'text-slate-600 hover:text-slate-900'"
             @click="sourceFilter = 'all'"
           >
-            全部 ({{ modules.length }})
+            {{ t('ui.all_modules') }} ({{ modules.length }})
           </button>
           <button
             type="button"
@@ -129,7 +131,7 @@ onMounted(loadModules)
             @click="sourceFilter = 'official'"
           >
             <ShieldCheck class="w-3.5 h-3.5" />
-            官方模块
+            {{ t('ui.official_modules') }}
           </button>
           <button
             type="button"
@@ -138,7 +140,7 @@ onMounted(loadModules)
             @click="sourceFilter = 'community'"
           >
             <Puzzle class="w-3.5 h-3.5" />
-            第三方 / 社区
+            {{ t('ui.community_modules') }}
           </button>
         </div>
       </div>
@@ -148,7 +150,7 @@ onMounted(loadModules)
     <div v-if="allTags.length > 0" class="flex flex-wrap items-center gap-1.5 mb-5">
       <span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 mr-1">
         <Tag class="w-3 h-3" />
-        标签筛选:
+        Tags:
       </span>
       <button
         type="button"
@@ -156,7 +158,7 @@ onMounted(loadModules)
         :class="!activeTag ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'"
         @click="activeTag = ''"
       >
-        全部标签
+        {{ t('ui.all_modules') }}
       </button>
       <button
         v-for="tag in allTags"
@@ -203,7 +205,7 @@ onMounted(loadModules)
                     class="px-1.5 py-0.2 rounded text-[10px] font-sans font-semibold"
                     :class="(mod.source || 'official') === 'official' ? 'bg-[#714B67]/10 text-[#714B67]' : 'bg-[#017E84]/12 text-[#017E84]'"
                   >
-                    {{ (mod.source || 'official') === 'official' ? '官方' : '第三方' }}
+                    {{ (mod.source || 'official') === 'official' ? t('ui.official_modules') : t('ui.community_modules') }}
                   </span>
                 </div>
               </div>
@@ -213,7 +215,7 @@ onMounted(loadModules)
               class="px-2 py-0.5 rounded-full text-[11px] font-medium border shrink-0"
               :class="mod.state === 'installed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'"
             >
-              {{ mod.state === 'installed' ? '已安装' : '未安装' }}
+              {{ mod.state === 'installed' ? t('ui.installed') : t('ui.uninstalled') }}
             </span>
           </div>
 
@@ -233,14 +235,14 @@ onMounted(loadModules)
           </div>
 
           <div class="mt-3.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-            <span class="px-2 py-0.5 rounded bg-slate-100">{{ mod.model_count }} 模型</span>
-            <span class="px-2 py-0.5 rounded bg-slate-100">{{ mod.view_count }} 视图</span>
-            <span class="px-2 py-0.5 rounded bg-slate-100">{{ mod.menu_count }} 菜单</span>
+            <span class="px-2 py-0.5 rounded bg-slate-100">{{ mod.model_count }} models</span>
+            <span class="px-2 py-0.5 rounded bg-slate-100">{{ mod.view_count }} views</span>
+            <span class="px-2 py-0.5 rounded bg-slate-100">{{ mod.menu_count }} menus</span>
           </div>
 
           <div v-if="mod.depends?.length" class="mt-3 flex items-center gap-1.5 text-[11px] text-slate-500">
             <GitBranch class="w-3.5 h-3.5 text-slate-400" />
-            <span>依赖:</span>
+            <span>Depends:</span>
             <span
               v-for="dep in mod.depends"
               :key="dep"
@@ -260,7 +262,7 @@ onMounted(loadModules)
               @click="handleUpgrade(mod.name)"
             >
               <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': busyModule === mod.name }" />
-              升级同步
+              {{ t('ui.upgrade') }}
             </button>
 
             <button
@@ -271,11 +273,11 @@ onMounted(loadModules)
               @click="handleUninstall(mod.name)"
             >
               <Trash2 class="w-3.5 h-3.5" />
-              卸载
+              {{ t('ui.uninstall') }}
             </button>
             <span v-else class="inline-flex items-center gap-1 text-[11px] text-slate-400">
               <CheckCircle2 class="w-3.5 h-3.5 text-emerald-600" />
-              核心内核
+              Core
             </span>
           </template>
 
@@ -287,7 +289,7 @@ onMounted(loadModules)
             @click="handleInstall(mod.name)"
           >
             <Download class="w-3.5 h-3.5" />
-            立即安装
+            {{ t('ui.install') }}
           </button>
         </div>
       </div>

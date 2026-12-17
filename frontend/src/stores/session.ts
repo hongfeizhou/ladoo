@@ -1,17 +1,22 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { getClientContext, odooApi, setClientContext } from '@/api/client'
-import type { ActionSpec, Company, MenuNode, SessionInfo } from '@/types/odoo'
+import type { ActionSpec, Company, LangInfo, MenuNode, SessionInfo } from '@/types/odoo'
 
 export const useSessionStore = defineStore('session', () => {
   const token = ref<string | null>(getClientContext().token)
   const session = ref<SessionInfo | null>(null)
   const loading = ref(false)
+  const switchingLang = ref(false)
   const backendOnline = ref<boolean | null>(null)
   const demoMode = ref<boolean>(getClientContext().demoMode)
   const companyVersion = ref(0)
+  const langVersion = ref(0)
 
   const isAuthenticated = computed(() => Boolean(token.value && session.value))
+  const currentLang = computed(() => session.value?.lang || getClientContext().lang || 'en_US')
+  const languages = computed<LangInfo[]>(() => session.value?.languages || [])
+  const translations = computed<Record<string, string>>(() => session.value?.translations || {})
 
   const activeCompany = computed<Company | undefined>(() => {
     if (!session.value) return undefined
@@ -55,6 +60,7 @@ export const useSessionStore = defineStore('session', () => {
       setClientContext({
         companyId: session.value.company_id,
         allowedCompanyIds: session.value.allowed_company_ids,
+        lang: session.value.lang || 'en_US',
       })
     } catch {
       logout()
@@ -84,7 +90,7 @@ export const useSessionStore = defineStore('session', () => {
     if (!session.value) return
     const current = new Set(session.value.allowed_company_ids)
     if (current.has(companyId)) {
-      if (current.size === 1) return // Must keep at least one company selected
+      if (current.size === 1) return
       current.delete(companyId)
     } else {
       current.add(companyId)
@@ -94,6 +100,25 @@ export const useSessionStore = defineStore('session', () => {
     setClientContext({ companyId: nextActive, allowedCompanyIds: allowedList })
     session.value = await odooApi.getSession()
     companyVersion.value++
+  }
+
+  async function switchLanguage(lang: string) {
+    if (!session.value) return
+    switchingLang.value = true
+    try {
+      const res = await odooApi.switchLanguage(lang)
+      session.value = {
+        ...session.value,
+        lang: res.lang,
+        languages: res.languages?.length ? res.languages : session.value.languages,
+        translations: res.translations || {},
+        menus: res.menus?.length ? res.menus : session.value.menus,
+        actions: res.actions?.length ? res.actions : session.value.actions,
+      }
+      langVersion.value++
+    } finally {
+      switchingLang.value = false
+    }
   }
 
   function findAction(xmlId: string): ActionSpec | undefined {
@@ -113,10 +138,15 @@ export const useSessionStore = defineStore('session', () => {
   return {
     session,
     loading,
+    switchingLang,
     backendOnline,
     demoMode,
     companyVersion,
+    langVersion,
     isAuthenticated,
+    currentLang,
+    languages,
+    translations,
     activeCompany,
     companyNameMap,
     probeBackend,
@@ -125,6 +155,7 @@ export const useSessionStore = defineStore('session', () => {
     logout,
     setActiveCompany,
     toggleAllowedCompany,
+    switchLanguage,
     findAction,
     findMenuByAction,
   }

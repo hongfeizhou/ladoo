@@ -16,8 +16,9 @@ func Menus(r *web.Request) *web.Response {
 }
 
 func Action(r *web.Request) *web.Response {
+	env, _ := odoo.EnvFrom(r)
 	xmlID := r.PathValue("xml_id")
-	act, ok := services.From(r).Odoo.Registry.GetAction(xmlID)
+	act, ok := services.From(r).Odoo.Registry.GetActionForEnv(env, xmlID)
 	if !ok {
 		return web.JSON(map[string]any{"ok": false, "error": "action not found"}).WithStatus(http.StatusNotFound)
 	}

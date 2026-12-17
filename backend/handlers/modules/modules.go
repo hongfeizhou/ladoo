@@ -9,10 +9,18 @@ import (
 	"app/services"
 )
 
+func langFrom(env *odoo.Env) string {
+	if env == nil || env.Lang == "" {
+		return "en_US"
+	}
+	return env.Lang
+}
+
 func Index(r *web.Request) *web.Response {
+	env, _ := odoo.EnvFrom(r)
 	return web.JSON(map[string]any{
 		"ok":   true,
-		"data": services.From(r).Odoo.Modules.ListModules(),
+		"data": services.From(r).Odoo.Modules.ListModulesForLang(langFrom(env)),
 	})
 }
 
@@ -27,9 +35,10 @@ func Reload(r *web.Request) *web.Response {
 	if err := k.Modules.ReloadFromPaths(r); err != nil {
 		return web.JSON(map[string]any{"ok": false, "error": err.Error()}).WithStatus(http.StatusBadRequest)
 	}
+	_ = k.I18n.SyncFromDB(r)
 	return web.JSON(map[string]any{
 		"ok":   true,
-		"data": k.Modules.ListModules(),
+		"data": k.Modules.ListModulesForLang(langFrom(env)),
 	})
 }
 
@@ -49,7 +58,7 @@ func Install(r *web.Request) *web.Response {
 		"ok": true,
 		"data": map[string]any{
 			"installed": installed,
-			"modules":   k.Modules.ListModules(),
+			"modules":   k.Modules.ListModulesForLang(langFrom(env)),
 			"menus":     k.Registry.GetMenuTree(env),
 		},
 	})
@@ -70,7 +79,7 @@ func Upgrade(r *web.Request) *web.Response {
 		"ok": true,
 		"data": map[string]any{
 			"upgraded": name,
-			"modules":  k.Modules.ListModules(),
+			"modules":  k.Modules.ListModulesForLang(langFrom(env)),
 		},
 	})
 }
@@ -90,7 +99,7 @@ func Uninstall(r *web.Request) *web.Response {
 		"ok": true,
 		"data": map[string]any{
 			"uninstalled": name,
-			"modules":     k.Modules.ListModules(),
+			"modules":     k.Modules.ListModulesForLang(langFrom(env)),
 			"menus":       k.Registry.GetMenuTree(env),
 		},
 	})

@@ -117,6 +117,16 @@ export interface Company {
   active: boolean
 }
 
+export interface LangInfo {
+  code: string
+  name: string
+  native_name: string
+  direction: string
+  active: boolean
+  is_default: boolean
+  term_count: number
+}
+
 export interface SessionInfo {
   uid: number
   login: string
@@ -126,6 +136,8 @@ export interface SessionInfo {
   allowed_company_ids: number[]
   groups: string[]
   lang: string
+  languages?: LangInfo[]
+  translations?: Record<string, string>
   companies: Company[]
   menus: MenuNode[]
   actions: ActionSpec[]

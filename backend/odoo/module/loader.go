@@ -19,14 +19,15 @@ var safeSQLIdentRe = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 
 // DeclarativeBundle mirrors the JSON structure of a zero-code addon's manifest.json.
 type DeclarativeBundle struct {
-	Manifest    odoo.Manifest              `json:"manifest"`
-	Models      []*odoo.ModelSpec          `json:"models,omitempty"`
-	Views       []odoo.ViewSpec            `json:"views,omitempty"`
-	Actions     []odoo.ActionSpec          `json:"actions,omitempty"`
-	Menus       []odoo.MenuSpec            `json:"menus,omitempty"`
-	AccessRules []odoo.AccessRuleSpec      `json:"access_rules,omitempty"`
-	RecordRules []odoo.RecordRuleSpec      `json:"record_rules,omitempty"`
-	SeedRecords map[string][]map[string]any `json:"seed_records,omitempty"`
+	Manifest     odoo.Manifest                  `json:"manifest"`
+	Models       []*odoo.ModelSpec              `json:"models,omitempty"`
+	Views        []odoo.ViewSpec                `json:"views,omitempty"`
+	Actions      []odoo.ActionSpec              `json:"actions,omitempty"`
+	Menus        []odoo.MenuSpec                `json:"menus,omitempty"`
+	AccessRules  []odoo.AccessRuleSpec          `json:"access_rules,omitempty"`
+	RecordRules  []odoo.RecordRuleSpec          `json:"record_rules,omitempty"`
+	SeedRecords  map[string][]map[string]any    `json:"seed_records,omitempty"`
+	Translations map[string]map[string]string   `json:"translations,omitempty"`
 }
 
 // DeclarativeAddon adapts a disk-loaded manifest.json into an odoo.Addon plugin.
@@ -41,7 +42,8 @@ func (a *DeclarativeAddon) Views() []odoo.ViewSpec            { return a.bundle.
 func (a *DeclarativeAddon) Menus() []odoo.MenuSpec            { return a.bundle.Menus }
 func (a *DeclarativeAddon) Actions() []odoo.ActionSpec        { return a.bundle.Actions }
 func (a *DeclarativeAddon) AccessRules() []odoo.AccessRuleSpec { return a.bundle.AccessRules }
-func (a *DeclarativeAddon) RecordRules() []odoo.RecordRuleSpec { return a.bundle.RecordRules }
+func (a *DeclarativeAddon) RecordRules() []odoo.RecordRuleSpec         { return a.bundle.RecordRules }
+func (a *DeclarativeAddon) InlineTranslations() map[string]map[string]string { return a.bundle.Translations }
 
 // SeedData ensures PostgreSQL tables/columns exist for all models declared in manifest.json
 // and optionally inserts initial seed_records if a newly created table is empty.

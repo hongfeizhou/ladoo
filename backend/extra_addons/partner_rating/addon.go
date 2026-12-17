@@ -17,12 +17,12 @@ func New() *Addon { return &Addon{} }
 func (a *Addon) Manifest() odoo.Manifest {
 	return odoo.Manifest{
 		Name:        "partner_rating",
-		Title:       "客户信用评级扩展 (示例插件)",
+		Title:       "Partner Credit Rating",
 		Version:     "1.0.0",
 		Category:    "Community / CRM",
 		Source:      "community",
 		Tags:        []string{"community", "crm", "erp", "extension"},
-		Summary:     "第三方插件示例：通过 _inherit 与视图继承零侵入为官方 res.partner 增加信用等级字段",
+		Summary:     "Third-party plugin example: extends official res.partner with credit_tier via _inherit and view inheritance",
 		Description: "Demonstrates how third-party modules in extra_addons/ extend official models without modifying backend/addons/.",
 		Author:      "Community Example",
 		Depends:     []string{"base"},
@@ -41,11 +41,11 @@ func (a *Addon) Models() []*odoo.ModelSpec {
 			TableName: "res_partner",
 			Fields: []odoo.FieldSpec{
 				{
-					Name: "credit_tier", Label: "信用等级", Type: odoo.FieldSelection, Store: true, Default: "A", Sortable: true,
+					Name: "credit_tier", Label: "Credit Tier", Type: odoo.FieldSelection, Store: true, Default: "A", Sortable: true,
 					Selection: []odoo.SelectionOption{
-						{Key: "AAA", Label: "AAA 战略级", Color: "emerald"},
-						{Key: "A", Label: "A 优质", Color: "blue"},
-						{Key: "B", Label: "B 观察", Color: "amber"},
+						{Key: "AAA", Label: "AAA Strategic", Color: "emerald"},
+						{Key: "A", Label: "A Preferred", Color: "blue"},
+						{Key: "B", Label: "B Watchlist", Color: "amber"},
 					},
 				},
 			},

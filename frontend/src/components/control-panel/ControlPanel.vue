@@ -11,6 +11,7 @@ import {
   RefreshCw,
 } from 'lucide-vue-next'
 import type { ViewType } from '@/types/odoo'
+import { useI18n } from '@/i18n'
 
 export interface SearchFilterDef {
   name: string
@@ -40,6 +41,7 @@ const emit = defineEmits<{
 }>()
 
 const filterDropdownOpen = ref(false)
+const { t } = useI18n()
 </script>
 
 <template>
@@ -53,7 +55,7 @@ const filterDropdownOpen = ref(false)
           @click="emit('create')"
         >
           <Plus class="w-3.5 h-3.5" />
-          新建
+          {{ t('ui.new') }}
         </button>
 
         <div class="flex items-center gap-1.5 text-sm min-w-0">
@@ -91,7 +93,7 @@ const filterDropdownOpen = ref(false)
           <input
             :value="searchText"
             type="text"
-            placeholder="按名称、邮箱、标签搜索..."
+            :placeholder="t('ui.search_placeholder')"
             class="flex-1 min-w-[120px] text-xs outline-none bg-transparent text-slate-800 placeholder:text-slate-400 py-0.5"
             @input="emit('update:searchText', ($event.target as HTMLInputElement).value)"
           />
@@ -109,7 +111,7 @@ const filterDropdownOpen = ref(false)
               v-if="filterDropdownOpen"
               class="absolute right-0 mt-2 w-48 rounded-lg bg-white shadow-lg border border-slate-200 py-1 z-30"
             >
-              <div class="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Domain 筛选器</div>
+              <div class="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Filters</div>
               <button
                 v-for="f in filters"
                 :key="f.name"
@@ -129,7 +131,7 @@ const filterDropdownOpen = ref(false)
       <!-- Right: Counter + Refresh + View Mode Switcher -->
       <div class="flex items-center gap-2 shrink-0">
         <span v-if="viewMode !== 'form'" class="text-xs text-slate-500 tabular-nums">
-          共 {{ total }} 条
+          {{ total }} {{ t('ui.records') }}
         </span>
 
         <button

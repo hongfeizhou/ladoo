@@ -10,6 +10,7 @@ import (
 	"app/handlers/auth"
 	"app/handlers/chatter"
 	"app/handlers/datasets"
+	i18nhandler "app/handlers/i18n"
 	"app/handlers/metadata"
 	"app/handlers/modules"
 	"app/odoo"
@@ -41,6 +42,13 @@ func API(route *routing.Router, cfg *config.Config) {
 	protected.Get("/companies", metadata.Companies)
 	protected.Get("/security/acls", metadata.AccessRules)
 	protected.Get("/security/rules", metadata.RecordRules)
+
+	// Odoo-style Language Packs (en_US canonical default + loadable packs like zh_CN, ja_JP)
+	protected.Get("/i18n/languages", i18nhandler.Languages)
+	protected.Get("/i18n/translations", i18nhandler.Translations)
+	protected.Post("/i18n/languages/{code}/load", i18nhandler.LoadPack)
+	protected.Post("/i18n/languages/{code}/unload", i18nhandler.UnloadPack)
+	protected.Post("/i18n/switch", i18nhandler.Switch)
 
 	// Modular Plugin Lifecycle (Apps Store)
 	protected.Get("/modules", modules.Index)

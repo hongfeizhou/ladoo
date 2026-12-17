@@ -1,5 +1,6 @@
 import type {
   AccessRuleSpec,
+  LangInfo,
   MailMessage,
   ModelSpec,
   ModuleInfo,
@@ -17,6 +18,7 @@ export interface ClientContext {
   companyId: number
   allowedCompanyIds: number[]
   demoMode: boolean
+  lang: string
 }
 
 let ctx: ClientContext = {
@@ -24,6 +26,7 @@ let ctx: ClientContext = {
   companyId: Number(localStorage.getItem('gooo_company_id') || '1'),
   allowedCompanyIds: JSON.parse(localStorage.getItem('gooo_allowed_companies') || '[1, 2]'),
   demoMode: localStorage.getItem('gooo_demo_mode') === 'true',
+  lang: localStorage.getItem('ladoo_lang') || '',
 }
 
 export function setClientContext(patch: Partial<ClientContext>) {
@@ -37,6 +40,10 @@ export function setClientContext(patch: Partial<ClientContext>) {
     localStorage.setItem('gooo_allowed_companies', JSON.stringify(patch.allowedCompanyIds))
   }
   if (patch.demoMode !== undefined) localStorage.setItem('gooo_demo_mode', String(patch.demoMode))
+  if (patch.lang !== undefined) {
+    if (patch.lang) localStorage.setItem('ladoo_lang', patch.lang)
+    else localStorage.removeItem('ladoo_lang')
+  }
 }
 
 export function getClientContext(): ClientContext {
@@ -48,6 +55,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     'Content-Type': 'application/json',
     'X-Company-Id': String(ctx.companyId || 1),
     'X-Allowed-Company-Ids': (ctx.allowedCompanyIds || []).join(','),
+    ...(ctx.lang ? { 'X-Lang': ctx.lang } : {}),
     ...(init.headers as Record<string, string> | undefined),
   }
   if (ctx.token) {
@@ -218,6 +226,41 @@ export const odooApi = {
       method: 'POST',
       body: JSON.stringify({ approved, comment }),
     })
+  },
+
+  async listLanguages(): Promise<LangInfo[]> {
+    if (ctx.demoMode) {
+      return [
+        { code: 'en_US', name: 'English (US)', native_name: 'English (US)', direction: 'ltr', active: true, is_default: true, term_count: 0 },
+      ]
+    }
+    return request<LangInfo[]>('/i18n/languages')
+  },
+
+  async loadLanguagePack(code: string) {
+    return request<{ language: LangInfo; languages: LangInfo[]; translations: Record<string, string> }>(
+      `/i18n/languages/${encodeURIComponent(code)}/load`,
+      { method: 'POST' },
+    )
+  },
+
+  async switchLanguage(lang: string) {
+    if (ctx.demoMode) {
+      setClientContext({ lang })
+      return { lang, languages: [], translations: {}, menus: [], actions: [] }
+    }
+    const res = await request<{
+      lang: string
+      languages: LangInfo[]
+      translations: Record<string, string>
+      menus: any[]
+      actions: any[]
+    }>('/i18n/switch', {
+      method: 'POST',
+      body: JSON.stringify({ lang }),
+    })
+    setClientContext({ lang: res.lang })
+    return res
   },
 
   async startSaleApproval(orderId: number) {

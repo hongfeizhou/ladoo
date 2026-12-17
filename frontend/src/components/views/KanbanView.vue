@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { Plus, Building2, GripVertical } from 'lucide-vue-next'
 import type { SelectionOption, ViewBundle } from '@/types/odoo'
 import { useSessionStore } from '@/stores/session'
+import { useI18n } from '@/i18n'
 
 const props = defineProps<{
   bundle: ViewBundle
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionStore()
+const { t } = useI18n()
 const dragRecordId = ref<number | null>(null)
 const dragOverCol = ref<string | null>(null)
 
@@ -114,7 +116,7 @@ function columnAccent(color?: string) {
           <button
             type="button"
             class="p-1 rounded hover:bg-white text-slate-500 hover:text-[#714B67] transition cursor-pointer"
-            title="在此阶段快速新建"
+            :title="t('ui.quick_create')"
             @click="emit('quick-create', { [groupByField]: col.key })"
           >
             <Plus class="w-3.5 h-3.5" />
@@ -152,7 +154,7 @@ function columnAccent(color?: string) {
               class="text-xs text-slate-500 truncate flex items-center justify-between gap-2"
             >
               <span class="truncate">
-                <template v-if="fname === 'probability'">赢单率 {{ rec[fname] }}%</template>
+                <template v-if="fname === 'probability'">{{ rec[fname] }}%</template>
                 <template v-else>{{ rec[fname] }}</template>
               </span>
             </div>
@@ -191,7 +193,7 @@ function columnAccent(color?: string) {
           v-if="recordsInColumn(col.key).length === 0"
           class="py-6 text-center text-[11px] text-slate-400 border border-dashed border-slate-300/80 rounded-md"
         >
-          拖拽卡片至此阶段
+          {{ t('ui.drop_here') }}
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Save, RotateCcw, Trash2, Send, MessageSquare, Bell, Workflow, CheckCircle2, XCircle } from 'lucide-vue-next'
 import type { FieldSpec, MailMessage, StateAction, ViewBundle } from '@/types/odoo'
 import { useSessionStore } from '@/stores/session'
+import { useI18n } from '@/i18n'
 import { odooApi } from '@/api/client'
 import One2ManyOrderLines from './One2ManyOrderLines.vue'
 
@@ -21,6 +22,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionStore()
+const { t } = useI18n()
 const form = reactive<Record<string, any>>({})
 const activeTab = ref(0)
 const messages = ref<MailMessage[]>([])
@@ -202,7 +204,7 @@ function wfButtonClass(style?: string) {
           @click="handleSave"
         >
           <Save class="w-3.5 h-3.5" />
-          {{ saving ? '保存中...' : '保存' }}
+          {{ saving ? t('ui.saving') : t('ui.save') }}
         </button>
 
         <button
@@ -211,7 +213,7 @@ function wfButtonClass(style?: string) {
           @click="emit('cancel')"
         >
           <RotateCcw class="w-3.5 h-3.5" />
-          返回
+          {{ t('ui.back') }}
         </button>
 
         <button
@@ -221,7 +223,7 @@ function wfButtonClass(style?: string) {
           @click="emit('delete', Number(record?.id))"
         >
           <Trash2 class="w-3.5 h-3.5" />
-          删除
+          {{ t('ui.delete') }}
         </button>
 
         <!-- Workflow Action Buttons -->
@@ -260,8 +262,8 @@ function wfButtonClass(style?: string) {
     >
       <div class="flex items-center gap-2 text-xs text-slate-700">
         <Workflow class="w-4 h-4 text-[#017E84]" />
-        <span class="font-semibold">Durable Workflow 持久审批流</span>
-        <span class="text-slate-400">(`go.laravel.com/workflow` · 最长 72h 挂起等待)</span>
+        <span class="font-semibold">{{ t('ui.durable_workflow') }}</span>
+        <span class="text-slate-400">(`go.laravel.com/workflow` · 72h)</span>
       </div>
       <div class="flex items-center gap-2">
         <button
@@ -270,7 +272,7 @@ function wfButtonClass(style?: string) {
           class="h-7 px-2.5 rounded-md bg-[#017E84] hover:bg-[#01666B] disabled:opacity-60 text-white text-xs font-medium transition cursor-pointer"
           @click="handleStartApproval"
         >
-          发起审批
+          {{ t('ui.start_approval') }}
         </button>
         <button
           type="button"
@@ -279,7 +281,7 @@ function wfButtonClass(style?: string) {
           @click="handleDecideApproval(true)"
         >
           <CheckCircle2 class="w-3.5 h-3.5" />
-          批准
+          {{ t('ui.approve') }}
         </button>
         <button
           type="button"
@@ -288,7 +290,7 @@ function wfButtonClass(style?: string) {
           @click="handleDecideApproval(false)"
         >
           <XCircle class="w-3.5 h-3.5" />
-          驳回
+          {{ t('ui.reject') }}
         </button>
       </div>
       <div v-if="approvalBanner" class="w-full text-xs text-[#01666B] bg-[#017E84]/8 border border-[#017E84]/20 rounded px-3 py-1.5">
@@ -347,7 +349,7 @@ function wfButtonClass(style?: string) {
                       type="checkbox"
                       class="w-4 h-4 rounded border-slate-300 accent-[#714B67]"
                     />
-                    <span class="text-xs text-slate-600">{{ form[fname] ? '已启用' : '未启用' }}</span>
+                    <span class="text-xs text-slate-600">{{ form[fname] ? t('ui.enabled') : t('ui.disabled') }}</span>
                   </label>
 
                   <!-- Selection -->
@@ -456,14 +458,14 @@ function wfButtonClass(style?: string) {
       <div v-if="showChatter" class="xl:col-span-4 bg-white border border-[#E2E6EC] rounded-lg p-4 shadow-xs">
         <div class="flex items-center gap-2 pb-3 mb-3 border-b border-slate-100">
           <MessageSquare class="w-4 h-4 text-[#714B67]" />
-          <h4 class="text-xs font-semibold text-slate-800">Chatter 沟通与状态追踪</h4>
+          <h4 class="text-xs font-semibold text-slate-800">{{ t('ui.chatter_title') }}</h4>
         </div>
 
         <div class="space-y-2 mb-4">
           <textarea
             v-model="newNote"
             rows="2"
-            placeholder="记录内部跟进备注..."
+            :placeholder="t('ui.chatter_placeholder')"
             class="w-full p-2.5 rounded-md border border-slate-300 focus:border-[#714B67] focus:outline-none text-xs text-slate-800 resize-none"
           />
           <div class="flex justify-end">
@@ -474,7 +476,7 @@ function wfButtonClass(style?: string) {
               @click="submitNote"
             >
               <Send class="w-3 h-3" />
-              发送备注
+              {{ t('ui.send_note') }}
             </button>
           </div>
         </div>
@@ -499,7 +501,7 @@ function wfButtonClass(style?: string) {
           </div>
 
           <div v-if="messages.length === 0" class="py-6 text-center text-xs text-slate-400">
-            暂无动态记录，拖拽或触发工作流将自动写入追踪日志。
+            {{ t('ui.chatter_empty') }}
           </div>
         </div>
       </div>

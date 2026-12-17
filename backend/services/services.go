@@ -32,10 +32,19 @@ func New(env *config.Env, app *laravel.App) Services {
 		slog.Warn("ladoo declarative addons scan warning", "paths", addonsPaths, "err", err)
 	}
 
-	// 4. Sync installation states with PostgreSQL (falls back gracefully before migration).
-	if err := k.Modules.SyncFromDB(app.Context(context.Background())); err != nil {
+	// 4. Configure Odoo-style i18n language packs (default en_US; loadable packs in ./i18n and addons i18n/).
+	if err := k.I18n.Configure(env.String("LADOO_I18N_PATH", "./i18n"), addonsPaths); err != nil {
+		slog.Warn("ladoo i18n pack discovery warning", "err", err)
+	}
+
+	// 5. Sync installation & language pack states with PostgreSQL (falls back gracefully before migration).
+	bootCtx := app.Context(context.Background())
+	if err := k.Modules.SyncFromDB(bootCtx); err != nil {
 		slog.Warn("ladoo kernel db sync skipped before migration", "err", err)
 		_ = k.Modules.RebuildRegistry()
+	}
+	if err := k.I18n.SyncFromDB(bootCtx); err != nil {
+		slog.Warn("ladoo i18n db sync skipped before migration", "err", err)
 	}
 
 	return Services{Odoo: k}

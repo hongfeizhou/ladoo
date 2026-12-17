@@ -14,4 +14,5 @@ var All = []db.Migration{
 	{Name: "2026_12_01_000001_create_odoo_kernel_tables", Run: createOdooKernelTables},
 	{Name: "2026_12_17_000002_add_module_source_and_tags", Run: addModuleSourceAndTags},
 	{Name: "2026_12_17_000003_create_crm_and_sale_tables", Run: createCRMAndSaleTables},
+	{Name: "2026_12_17_000004_create_res_lang_table", Run: createResLangTable},
 }

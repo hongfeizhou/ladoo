@@ -5,6 +5,7 @@ import (
 
 	"app/odoo"
 	"app/odoo/engine"
+	"app/odoo/i18n"
 	"app/odoo/module"
 	"app/odoo/registry"
 	"app/odoo/security"
@@ -16,12 +17,19 @@ type Kernel struct {
 	Guard    *security.Guard
 	Modules  *module.Manager
 	Engine   *engine.Engine
+	I18n     *i18n.Manager
 }
 
 func New() *Kernel {
+	i18nMgr := i18n.NewManager()
 	reg := registry.New()
+	reg.SetTranslator(i18nMgr.Translate)
+
 	guard := security.NewGuard(reg.GetAccessRules, reg.GetRecordRules)
 	mgr := module.NewManager(reg)
+	mgr.SetTranslator(i18nMgr.Translate)
+	mgr.SetInlineTranslationSink(i18nMgr.RegisterInlineTranslations)
+
 	eng := engine.New(reg, guard)
 
 	return &Kernel{
@@ -29,6 +37,7 @@ func New() *Kernel {
 		Guard:    guard,
 		Modules:  mgr,
 		Engine:   eng,
+		I18n:     i18nMgr,
 	}
 }
 
@@ -45,6 +54,6 @@ func SuperuserEnv(ctx context.Context, companyID int64) *odoo.Env {
 		CompanyID:         companyID,
 		AllowedCompanyIDs: []int64{companyID},
 		GroupXMLIDs:       []string{"base.group_system", "base.group_user"},
-		Lang:              "zh_CN",
+		Lang:              i18n.DefaultLang,
 	}
 }
