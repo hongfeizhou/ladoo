@@ -142,12 +142,6 @@ func (e *Engine) Create(ctx context.Context, env *odoo.Env, modelName string, va
 		if _, exists := payload[f.Name]; !exists && f.Default != nil {
 			payload[f.Name] = f.Default
 		}
-		if f.Required {
-			v, exists := payload[f.Name]
-			if !exists || v == nil || v == "" {
-				return 0, fmt.Errorf("required field %q (%s) is missing", f.Name, f.Label)
-			}
-		}
 	}
 
 	if spec.MultiCompany && env != nil && env.CompanyID > 0 {
@@ -163,6 +157,17 @@ func (e *Engine) Create(ctx context.Context, env *odoo.Env, modelName string, va
 	if spec.Hooks != nil && spec.Hooks.BeforeCreate != nil {
 		if err := spec.Hooks.BeforeCreate(ctx, env, payload); err != nil {
 			return 0, err
+		}
+	}
+
+	// Validate required fields AFTER defaults and BeforeCreate hydration (mirrors Odoo create()).
+	for _, f := range spec.Fields {
+		if !f.Store || f.Name == "id" || !f.Required {
+			continue
+		}
+		v, exists := payload[f.Name]
+		if !exists || v == nil || v == "" {
+			return 0, fmt.Errorf("required field %q (%s) is missing", f.Name, f.Label)
 		}
 	}
 
