@@ -219,4 +219,17 @@ export const odooApi = {
       body: JSON.stringify({ approved, comment }),
     })
   },
+
+  async startSaleApproval(orderId: number) {
+    if (ctx.demoMode) return { run_id: `wf-sale-${orderId}`, outcome: 'new', order_id: orderId }
+    return request(`/workflows/sale/orders/${orderId}/approval`, { method: 'POST' })
+  },
+
+  async decideSaleApproval(orderId: number, approved: boolean, comment = '') {
+    if (ctx.demoMode) return { resumed: 'delivered', approved, order_id: orderId }
+    return request(`/workflows/sale/orders/${orderId}/approval/decide`, {
+      method: 'POST',
+      body: JSON.stringify({ approved, comment }),
+    })
+  },
 }

@@ -1,0 +1,644 @@
+package sale
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/schema"
+
+	"app/odoo"
+)
+
+// Addon implements Odoo's official Sales Management module (product.template, sale.order, sale.order.line).
+type Addon struct{}
+
+func New() *Addon { return &Addon{} }
+
+func (a *Addon) Manifest() odoo.Manifest {
+	return odoo.Manifest{
+		Name:        "sale",
+		Title:       "Sales 销售报价与订单管理",
+		Version:     "1.0.0",
+		Category:    "Sales / ERP",
+		Source:      "official",
+		Tags:        []string{"sale", "erp", "crm", "quotation", "workflow"},
+		Summary:     "官方销售模块：产品目录 (product.template)、报价单与销售订单 (sale.order)、订单明细自动计税汇总 (sale.order.line) 及 CRM 联动",
+		Description: "Official Odoo-style Sales addon with automatic sequence numbering, line tax/subtotal computation, order confirmation, and CRM won synchronization.",
+		Author:      "Ladoo Official",
+		Depends:     []string{"base", "crm"},
+		AutoInstall: true,
+		Application: true,
+		Icon:        "shopping-bag",
+		Color:       "#0369A1",
+	}
+}
+
+func (a *Addon) Models() []*odoo.ModelSpec {
+	return []*odoo.ModelSpec{
+		{
+			Name:         "product.template",
+			TableName:    "product_template",
+			Description:  "产品目录",
+			RecName:      "name",
+			Order:        "id asc",
+			MultiCompany: true,
+			AuditTrack:   true,
+			Fields: []odoo.FieldSpec{
+				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true},
+				{Name: "default_code", Label: "SKU 编码", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
+				{Name: "name", Label: "产品名称", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
+				{
+					Name: "product_type", Label: "产品类型", Type: odoo.FieldSelection, Store: true, Default: "service", Sortable: true,
+					Selection: []odoo.SelectionOption{
+						{Key: "service", Label: "服务 / 订阅", Color: "indigo"},
+						{Key: "goods", Label: "可库存商品", Color: "emerald"},
+						{Key: "consu", Label: "消耗品", Color: "amber"},
+					},
+				},
+				{Name: "category_name", Label: "产品分类", Type: odoo.FieldChar, Store: true, Default: "企业软件", Searchable: true},
+				{Name: "list_price", Label: "销售标价 (¥)", Type: odoo.FieldMonetary, Store: true, Default: 0.0, Sortable: true},
+				{Name: "standard_price", Label: "参考成本 (¥)", Type: odoo.FieldMonetary, Store: true, Default: 0.0, Sortable: true},
+				{Name: "tax_rate", Label: "默认税率 (%)", Type: odoo.FieldFloat, Store: true, Default: 13.0},
+				{Name: "uom_name", Label: "计量单位", Type: odoo.FieldChar, Store: true, Default: "套"},
+				{Name: "sale_ok", Label: "可销售", Type: odoo.FieldBoolean, Store: true, Default: true},
+				{Name: "description_sale", Label: "报价单描述", Type: odoo.FieldText, Store: true},
+				{Name: "company_id", Label: "所属公司", Type: odoo.FieldMany2One, Relation: "res.company", Store: true},
+				{Name: "active", Label: "启用", Type: odoo.FieldBoolean, Store: true, Default: true},
+			},
+		},
+		{
+			Name:         "sale.order",
+			TableName:    "sale_order",
+			Description:  "销售报价单 / 订单",
+			RecName:      "name",
+			Order:        "id desc",
+			MultiCompany: true,
+			AuditTrack:   true,
+			StateField:   "state",
+			Fields: []odoo.FieldSpec{
+				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true, Sortable: true},
+				{Name: "name", Label: "订单编号", Type: odoo.FieldChar, Store: true, Sortable: true, Searchable: true},
+				{Name: "partner_id", Label: "客户 ID", Type: odoo.FieldMany2One, Relation: "res.partner", Store: true},
+				{Name: "partner_name", Label: "客户名称", Type: odoo.FieldChar, Required: true, Store: true, Sortable: true, Searchable: true},
+				{Name: "opportunity_id", Label: "来源商机", Type: odoo.FieldMany2One, Relation: "crm.lead", Store: true},
+				{Name: "team_id", Label: "销售团队", Type: odoo.FieldMany2One, Relation: "crm.team", Store: true},
+				{
+					Name: "state", Label: "状态", Type: odoo.FieldSelection, Store: true, Default: "draft", Sortable: true,
+					Selection: []odoo.SelectionOption{
+						{Key: "draft", Label: "报价单", Color: "slate"},
+						{Key: "sent", Label: "已发送报价", Color: "blue"},
+						{Key: "sale", Label: "销售订单", Color: "emerald"},
+						{Key: "done", Label: "已锁定", Color: "indigo"},
+						{Key: "cancel", Label: "已取消", Color: "rose"},
+					},
+				},
+				{Name: "date_order", Label: "下单日期", Type: odoo.FieldChar, Store: true, Sortable: true},
+				{Name: "validity_date", Label: "报价有效期", Type: odoo.FieldChar, Store: true},
+				{Name: "payment_term", Label: "付款条款", Type: odoo.FieldChar, Store: true, Default: "30天账期"},
+				{Name: "currency", Label: "币种", Type: odoo.FieldChar, Store: true, Default: "CNY"},
+				{Name: "amount_untaxed", Label: "未税小计 (¥)", Type: odoo.FieldMonetary, Readonly: true, Store: true, Default: 0.0, Sortable: true},
+				{Name: "amount_tax", Label: "税额 (¥)", Type: odoo.FieldMonetary, Readonly: true, Store: true, Default: 0.0},
+				{Name: "amount_total", Label: "含税总计 (¥)", Type: odoo.FieldMonetary, Readonly: true, Store: true, Default: 0.0, Sortable: true},
+				{Name: "note", Label: "条款与备注", Type: odoo.FieldText, Store: true},
+				{Name: "company_id", Label: "所属公司", Type: odoo.FieldMany2One, Relation: "res.company", Store: true},
+				{Name: "active", Label: "有效", Type: odoo.FieldBoolean, Store: true, Default: true},
+			},
+			Workflow: []odoo.StateAction{
+				{Name: "action_quotation_send", Label: "发送报价单", FromStates: []string{"draft"}, ToState: "sent", Style: "secondary"},
+				{Name: "action_confirm", Label: "确认订单", FromStates: []string{"draft", "sent"}, ToState: "sale", Style: "primary"},
+				{Name: "action_lock", Label: "锁定订单", FromStates: []string{"sale"}, ToState: "done", Style: "success"},
+				{Name: "action_cancel", Label: "取消", FromStates: []string{"draft", "sent", "sale"}, ToState: "cancel", Style: "danger"},
+				{Name: "action_draft", Label: "重置为报价单", FromStates: []string{"cancel"}, ToState: "draft", Style: "secondary"},
+			},
+			Hooks: &odoo.ModelHooks{
+				BeforeCreate: func(ctx context.Context, env *odoo.Env, vals map[string]any) error {
+					if name, _ := vals["name"].(string); name == "" || name == "New" {
+						var seq int64
+						_ = db.From(ctx).QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) + 1 FROM sale_order`).Scan(&seq)
+						vals["name"] = fmt.Sprintf("SO%d-%04d", time.Now().Year(), seq)
+					}
+					if v, _ := vals["date_order"].(string); v == "" {
+						vals["date_order"] = time.Now().Format("2006-01-02")
+					}
+					if v, _ := vals["validity_date"].(string); v == "" {
+						vals["validity_date"] = time.Now().AddDate(0, 0, 30).Format("2006-01-02")
+					}
+					return nil
+				},
+				Actions: map[string]odoo.ActionFunc{
+					"action_quotation_send": actionQuotationSend,
+					"action_confirm":        actionConfirmOrder,
+					"action_lock":           actionLockOrder,
+					"action_cancel":         actionCancelOrder,
+					"action_draft":          actionResetDraft,
+				},
+			},
+		},
+		{
+			Name:         "sale.order.line",
+			TableName:    "sale_order_line",
+			Description:  "销售订单明细行",
+			RecName:      "name",
+			Order:        "sequence asc, id asc",
+			MultiCompany: true,
+			AuditTrack:   true,
+			Fields: []odoo.FieldSpec{
+				{Name: "id", Label: "ID", Type: odoo.FieldInteger, Readonly: true, Store: true},
+				{Name: "order_id", Label: "所属订单", Type: odoo.FieldMany2One, Relation: "sale.order", Required: true, Store: true},
+				{Name: "sequence", Label: "序号", Type: odoo.FieldInteger, Store: true, Default: 10},
+				{Name: "product_id", Label: "产品", Type: odoo.FieldMany2One, Relation: "product.template", Store: true},
+				{Name: "name", Label: "说明 / 规格", Type: odoo.FieldChar, Required: true, Store: true, Searchable: true},
+				{Name: "product_uom_qty", Label: "数量", Type: odoo.FieldFloat, Store: true, Default: 1.0},
+				{Name: "uom_name", Label: "单位", Type: odoo.FieldChar, Store: true, Default: "套"},
+				{Name: "price_unit", Label: "单价 (¥)", Type: odoo.FieldMonetary, Store: true, Default: 0.0},
+				{Name: "discount", Label: "折扣 (%)", Type: odoo.FieldFloat, Store: true, Default: 0.0},
+				{Name: "tax_rate", Label: "税率 (%)", Type: odoo.FieldFloat, Store: true, Default: 13.0},
+				{Name: "price_subtotal", Label: "未税小计 (¥)", Type: odoo.FieldMonetary, Readonly: true, Store: true, Default: 0.0},
+				{Name: "price_tax", Label: "税额 (¥)", Type: odoo.FieldMonetary, Readonly: true, Store: true, Default: 0.0},
+				{Name: "price_total", Label: "含税合计 (¥)", Type: odoo.FieldMonetary, Readonly: true, Store: true, Default: 0.0},
+				{Name: "company_id", Label: "所属公司", Type: odoo.FieldMany2One, Relation: "res.company", Store: true},
+			},
+			Hooks: &odoo.ModelHooks{
+				BeforeCreate: func(ctx context.Context, env *odoo.Env, vals map[string]any) error {
+					hydrateLineFromProduct(ctx, vals)
+					computeLineAmounts(vals)
+					return nil
+				},
+				AfterCreate: func(ctx context.Context, env *odoo.Env, id int64, vals map[string]any) error {
+					if oid := toInt64(vals["order_id"]); oid > 0 {
+						return RecalculateOrderTotals(ctx, oid)
+					}
+					return nil
+				},
+				BeforeWrite: func(ctx context.Context, env *odoo.Env, ids []int64, vals map[string]any) error {
+					if len(ids) == 1 {
+						type curLine struct {
+							Qty      float64 `db:"product_uom_qty"`
+							Price    float64 `db:"price_unit"`
+							Discount float64 `db:"discount"`
+							TaxRate  float64 `db:"tax_rate"`
+						}
+						cur, err := db.SelectOne[curLine](ctx, `SELECT product_uom_qty, price_unit, discount, tax_rate FROM sale_order_line WHERE id = ?`, ids[0])
+						if err == nil {
+							if _, ok := vals["product_uom_qty"]; !ok {
+								vals["product_uom_qty"] = cur.Qty
+							}
+							if _, ok := vals["price_unit"]; !ok {
+								vals["price_unit"] = cur.Price
+							}
+							if _, ok := vals["discount"]; !ok {
+								vals["discount"] = cur.Discount
+							}
+							if _, ok := vals["tax_rate"]; !ok {
+								vals["tax_rate"] = cur.TaxRate
+							}
+						}
+					}
+					hydrateLineFromProduct(ctx, vals)
+					computeLineAmounts(vals)
+					return nil
+				},
+				AfterWrite: func(ctx context.Context, env *odoo.Env, ids []int64, _ map[string]any) error {
+					for _, id := range ids {
+						oid, _ := db.SelectOne[int64](ctx, `SELECT order_id FROM sale_order_line WHERE id = ?`, id)
+						if oid > 0 {
+							_ = RecalculateOrderTotals(ctx, oid)
+						}
+					}
+					return nil
+				},
+				BeforeUnlink: func(ctx context.Context, env *odoo.Env, ids []int64) error {
+					// Mark lines deleted first? Engine soft-deletes right after BeforeUnlink, so recalculate excluding these IDs.
+					for _, id := range ids {
+						oid, _ := db.SelectOne[int64](ctx, `SELECT order_id FROM sale_order_line WHERE id = ?`, id)
+						if oid > 0 {
+							_ = recalculateOrderTotalsExcluding(ctx, oid, id)
+						}
+					}
+					return nil
+				},
+			},
+		},
+	}
+}
+
+// RecalculateOrderTotals sums all active sale_order_line rows into parent sale_order totals (Odoo _amount_all).
+func RecalculateOrderTotals(ctx context.Context, orderID int64) error {
+	return recalculateOrderTotalsExcluding(ctx, orderID, 0)
+}
+
+func recalculateOrderTotalsExcluding(ctx context.Context, orderID int64, excludeLineID int64) error {
+	type agg struct {
+		Untaxed float64 `db:"untaxed"`
+		Tax     float64 `db:"tax"`
+		Total   float64 `db:"total"`
+	}
+	res, err := db.SelectOne[agg](ctx, `
+		SELECT COALESCE(SUM(price_subtotal), 0) AS untaxed,
+		       COALESCE(SUM(price_tax), 0) AS tax,
+		       COALESCE(SUM(price_total), 0) AS total
+		FROM sale_order_line
+		WHERE order_id = ? AND id != ? AND deleted_at IS NULL
+	`, orderID, excludeLineID)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(ctx, `
+		UPDATE sale_order
+		SET amount_untaxed = ?, amount_tax = ?, amount_total = ?, updated_at = NOW()
+		WHERE id = ?
+	`, round2(res.Untaxed), round2(res.Tax), round2(res.Total), orderID)
+	return err
+}
+
+func hydrateLineFromProduct(ctx context.Context, vals map[string]any) {
+	pid := toInt64(vals["product_id"])
+	if pid <= 0 {
+		return
+	}
+	type prodRow struct {
+		Name     string  `db:"name"`
+		List     float64 `db:"list_price"`
+		TaxRate  float64 `db:"tax_rate"`
+		UomName  string  `db:"uom_name"`
+	}
+	p, err := db.SelectOne[prodRow](ctx, `SELECT name, list_price, tax_rate, uom_name FROM product_template WHERE id = ?`, pid)
+	if err != nil || p.Name == "" {
+		return
+	}
+	if s, _ := vals["name"].(string); s == "" {
+		vals["name"] = p.Name
+	}
+	if toFloat(vals["price_unit"]) == 0 {
+		vals["price_unit"] = p.List
+	}
+	if _, ok := vals["tax_rate"]; !ok {
+		vals["tax_rate"] = p.TaxRate
+	}
+	if s, _ := vals["uom_name"].(string); s == "" {
+		vals["uom_name"] = p.UomName
+	}
+}
+
+func computeLineAmounts(vals map[string]any) {
+	qty := toFloat(vals["product_uom_qty"])
+	if qty == 0 {
+		qty = 1
+		vals["product_uom_qty"] = qty
+	}
+	price := toFloat(vals["price_unit"])
+	discount := toFloat(vals["discount"])
+	taxRate := toFloat(vals["tax_rate"])
+	if _, ok := vals["tax_rate"]; !ok {
+		taxRate = 13
+		vals["tax_rate"] = taxRate
+	}
+
+	subtotal := round2(qty * price * (1 - discount/100))
+	tax := round2(subtotal * taxRate / 100)
+	total := round2(subtotal + tax)
+	vals["price_subtotal"] = subtotal
+	vals["price_tax"] = tax
+	vals["price_total"] = total
+}
+
+func actionQuotationSend(ctx context.Context, env *odoo.Env, ids []int64, _ map[string]any) (any, error) {
+	author, uid := actor(env)
+	for _, id := range ids {
+		if _, err := db.Exec(ctx, `UPDATE sale_order SET state = 'sent', write_uid = ?, updated_at = NOW() WHERE id = ? AND state = 'draft'`, uid, id); err != nil {
+			return nil, err
+		}
+		logMsg(ctx, "sale.order", id, author, uid, "报价单已发送给客户，状态流转为 [sent]。")
+	}
+	return map[string]any{"action": "action_quotation_send", "to_state": "sent", "affected": len(ids)}, nil
+}
+
+func actionConfirmOrder(ctx context.Context, env *odoo.Env, ids []int64, _ map[string]any) (any, error) {
+	author, uid := actor(env)
+	for _, id := range ids {
+		_ = RecalculateOrderTotals(ctx, id)
+		if _, err := db.Exec(ctx, `UPDATE sale_order SET state = 'sale', write_uid = ?, updated_at = NOW() WHERE id = ? AND state IN ('draft', 'sent')`, uid, id); err != nil {
+			return nil, err
+		}
+		logMsg(ctx, "sale.order", id, author, uid, "销售订单已确认生效（state=sale）。")
+
+		// Odoo sale_crm behavior: confirming a linked quotation automatically marks the opportunity Won.
+		type oppRef struct {
+			Name          string `db:"name"`
+			OpportunityID *int64 `db:"opportunity_id"`
+		}
+		order, err := db.SelectOne[oppRef](ctx, `SELECT name, opportunity_id FROM sale_order WHERE id = ?`, id)
+		if err == nil && order.OpportunityID != nil && *order.OpportunityID > 0 {
+			_, _ = db.Exec(ctx, `UPDATE crm_lead SET stage = 'won', probability = 100, updated_at = NOW() WHERE id = ? AND stage != 'won'`, *order.OpportunityID)
+			logMsg(ctx, "crm.lead", *order.OpportunityID, author, uid, fmt.Sprintf("关联销售订单 [%s] 已确认，商机自动标记为赢单 [won]。", order.Name))
+		}
+	}
+	return map[string]any{"action": "action_confirm", "to_state": "sale", "affected": len(ids)}, nil
+}
+
+func actionLockOrder(ctx context.Context, env *odoo.Env, ids []int64, _ map[string]any) (any, error) {
+	author, uid := actor(env)
+	for _, id := range ids {
+		if _, err := db.Exec(ctx, `UPDATE sale_order SET state = 'done', write_uid = ?, updated_at = NOW() WHERE id = ? AND state = 'sale'`, uid, id); err != nil {
+			return nil, err
+		}
+		logMsg(ctx, "sale.order", id, author, uid, "销售订单已锁定归档（state=done）。")
+	}
+	return map[string]any{"action": "action_lock", "to_state": "done", "affected": len(ids)}, nil
+}
+
+func actionCancelOrder(ctx context.Context, env *odoo.Env, ids []int64, _ map[string]any) (any, error) {
+	author, uid := actor(env)
+	for _, id := range ids {
+		if _, err := db.Exec(ctx, `UPDATE sale_order SET state = 'cancel', write_uid = ?, updated_at = NOW() WHERE id = ? AND state IN ('draft', 'sent', 'sale')`, uid, id); err != nil {
+			return nil, err
+		}
+		logMsg(ctx, "sale.order", id, author, uid, "销售订单已取消（state=cancel）。")
+	}
+	return map[string]any{"action": "action_cancel", "to_state": "cancel", "affected": len(ids)}, nil
+}
+
+func actionResetDraft(ctx context.Context, env *odoo.Env, ids []int64, _ map[string]any) (any, error) {
+	author, uid := actor(env)
+	for _, id := range ids {
+		if _, err := db.Exec(ctx, `UPDATE sale_order SET state = 'draft', write_uid = ?, updated_at = NOW() WHERE id = ? AND state = 'cancel'`, uid, id); err != nil {
+			return nil, err
+		}
+		logMsg(ctx, "sale.order", id, author, uid, "已重置为报价单草稿（state=draft）。")
+	}
+	return map[string]any{"action": "action_draft", "to_state": "draft", "affected": len(ids)}, nil
+}
+
+func (a *Addon) Views() []odoo.ViewSpec {
+	return []odoo.ViewSpec{
+		{
+			XMLID: "sale.view_order_kanban", Name: "sale.order.kanban", Model: "sale.order", Type: odoo.ViewKanban, Priority: 10,
+			Arch: map[string]any{
+				"group_by":     "state",
+				"sum_field":    "amount_total",
+				"title_field":  "name",
+				"badge_field":  "state",
+				"amount_field": "amount_total",
+				"card_fields":  []string{"partner_name", "date_order", "payment_term"},
+				"draggable":    true,
+			},
+		},
+		{
+			XMLID: "sale.view_order_list", Name: "sale.order.list", Model: "sale.order", Type: odoo.ViewList, Priority: 10,
+			Arch: map[string]any{
+				"columns": []string{"name", "partner_name", "date_order", "validity_date", "amount_untaxed", "amount_tax", "amount_total", "state", "company_id"},
+				"filters": []map[string]any{
+					{"name": "quotations", "label": "报价单", "domain": []any{[]any{"state", "in", []any{"draft", "sent"}}}},
+					{"name": "sales", "label": "已确认订单", "domain": []any{[]any{"state", "in", []any{"sale", "done"}}}},
+					{"name": "cancelled", "label": "已取消", "domain": []any{[]any{"state", "=", "cancel"}}},
+				},
+			},
+		},
+		{
+			XMLID: "sale.view_order_form", Name: "sale.order.form", Model: "sale.order", Type: odoo.ViewForm, Priority: 10,
+			Arch: map[string]any{
+				"title_field":    "name",
+				"subtitle_field": "partner_name",
+				"statusbar":      "state",
+				"groups": []map[string]any{
+					{"title": "客户与条款", "fields": []string{"partner_name", "payment_term", "currency", "opportunity_id"}},
+					{"title": "日期与归属", "fields": []string{"date_order", "validity_date", "state", "company_id"}},
+				},
+				"one2many": map[string]any{
+					"title":         "订单明细行 (sale.order.line)",
+					"model":         "sale.order.line",
+					"inverse_field": "order_id",
+					"product_model": "product.template",
+					"columns":       []string{"product_id", "name", "product_uom_qty", "uom_name", "price_unit", "discount", "tax_rate", "price_subtotal", "price_total"},
+				},
+				"totals": []string{"amount_untaxed", "amount_tax", "amount_total"},
+				"tabs": []map[string]any{
+					{"title": "商务条款与备注", "fields": []string{"note"}},
+				},
+				"chatter": true,
+			},
+		},
+		{
+			XMLID: "sale.view_order_line_list", Name: "sale.order.line.list", Model: "sale.order.line", Type: odoo.ViewList, Priority: 10,
+			Arch: map[string]any{"columns": []string{"order_id", "name", "product_uom_qty", "uom_name", "price_unit", "discount", "tax_rate", "price_subtotal", "price_total"}},
+		},
+		{
+			XMLID: "sale.view_order_line_form", Name: "sale.order.line.form", Model: "sale.order.line", Type: odoo.ViewForm, Priority: 10,
+			Arch: map[string]any{
+				"title_field": "name",
+				"groups": []map[string]any{
+					{"title": "明细内容", "fields": []string{"order_id", "product_id", "product_uom_qty", "uom_name"}},
+					{"title": "价格与税率", "fields": []string{"price_unit", "discount", "tax_rate", "price_subtotal", "price_total"}},
+				},
+			},
+		},
+		{
+			XMLID: "sale.view_product_kanban", Name: "product.template.kanban", Model: "product.template", Type: odoo.ViewKanban, Priority: 10,
+			Arch: map[string]any{
+				"group_by":     "product_type",
+				"title_field":  "name",
+				"badge_field":  "product_type",
+				"amount_field": "list_price",
+				"card_fields":  []string{"default_code", "category_name", "uom_name"},
+				"draggable":    false,
+			},
+		},
+		{
+			XMLID: "sale.view_product_list", Name: "product.template.list", Model: "product.template", Type: odoo.ViewList, Priority: 10,
+			Arch: map[string]any{
+				"columns": []string{"default_code", "name", "product_type", "category_name", "list_price", "standard_price", "tax_rate", "uom_name", "active"},
+				"filters": []map[string]any{
+					{"name": "services", "label": "服务/订阅", "domain": []any{[]any{"product_type", "=", "service"}}},
+					{"name": "goods", "label": "可库存商品", "domain": []any{[]any{"product_type", "=", "goods"}}},
+				},
+			},
+		},
+		{
+			XMLID: "sale.view_product_form", Name: "product.template.form", Model: "product.template", Type: odoo.ViewForm, Priority: 10,
+			Arch: map[string]any{
+				"title_field":    "name",
+				"subtitle_field": "default_code",
+				"groups": []map[string]any{
+					{"title": "基本属性", "fields": []string{"default_code", "product_type", "category_name", "uom_name", "sale_ok"}},
+					{"title": "定价与税率", "fields": []string{"list_price", "standard_price", "tax_rate", "company_id", "active"}},
+				},
+				"tabs": []map[string]any{
+					{"title": "销售描述", "fields": []string{"description_sale"}},
+				},
+			},
+		},
+	}
+}
+
+func (a *Addon) Actions() []odoo.ActionSpec {
+	return []odoo.ActionSpec{
+		{
+			XMLID:     "sale.action_orders",
+			Name:      "报价单与销售订单",
+			ResModel:  "sale.order",
+			ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewKanban, odoo.ViewForm},
+			Help:      "管理销售报价单、在线编辑订单明细行（自动计算未税/税额/含税总额）及确认订单。",
+		},
+		{
+			XMLID:     "sale.action_order_lines",
+			Name:      "订单明细行",
+			ResModel:  "sale.order.line",
+			ViewModes: []odoo.ViewType{odoo.ViewList, odoo.ViewForm},
+		},
+		{
+			XMLID:     "sale.action_products",
+			Name:      "产品目录",
+			ResModel:  "product.template",
+			ViewModes: []odoo.ViewType{odoo.ViewKanban, odoo.ViewList, odoo.ViewForm},
+		},
+	}
+}
+
+func (a *Addon) Menus() []odoo.MenuSpec {
+	return []odoo.MenuSpec{
+		{XMLID: "sale.menu_root", Name: "销售管理", ActionXMLID: "sale.action_orders", Sequence: 25, Icon: "shopping-bag", WebIconColor: "#0369A1"},
+		{XMLID: "sale.menu_orders", Name: "报价与订单", ParentXMLID: "sale.menu_root", ActionXMLID: "sale.action_orders", Sequence: 10},
+		{XMLID: "sale.menu_lines", Name: "订单明细", ParentXMLID: "sale.menu_root", ActionXMLID: "sale.action_order_lines", Sequence: 20},
+		{XMLID: "sale.menu_products", Name: "产品目录", ParentXMLID: "sale.menu_root", ActionXMLID: "sale.action_products", Sequence: 30},
+	}
+}
+
+func (a *Addon) AccessRules() []odoo.AccessRuleSpec {
+	return []odoo.AccessRuleSpec{
+		{XMLID: "sale.acl_product_user", Name: "product.template user", Model: "product.template", GroupXMLID: "base.group_user", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: false},
+		{XMLID: "sale.acl_product_mgr", Name: "product.template manager", Model: "product.template", GroupXMLID: "crm.group_sales_manager", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true},
+		{XMLID: "sale.acl_order_user", Name: "sale.order user", Model: "sale.order", GroupXMLID: "base.group_user", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: false},
+		{XMLID: "sale.acl_order_mgr", Name: "sale.order manager", Model: "sale.order", GroupXMLID: "crm.group_sales_manager", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true},
+		{XMLID: "sale.acl_line_user", Name: "sale.order.line user", Model: "sale.order.line", GroupXMLID: "base.group_user", PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true},
+	}
+}
+
+func (a *Addon) RecordRules() []odoo.RecordRuleSpec {
+	return []odoo.RecordRuleSpec{
+		{
+			XMLID:  "sale.rule_order_multi_company",
+			Name:   "销售订单多公司隔离规则",
+			Model:  "sale.order",
+			Global: true,
+			DomainForce: []any{
+				"|",
+				[]any{"company_id", "=", nil},
+				[]any{"company_id", "in", "$company.allowed_ids"},
+			},
+			PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true,
+		},
+		{
+			XMLID:  "sale.rule_line_multi_company",
+			Name:   "订单明细多公司隔离规则",
+			Model:  "sale.order.line",
+			Global: true,
+			DomainForce: []any{
+				"|",
+				[]any{"company_id", "=", nil},
+				[]any{"company_id", "in", "$company.allowed_ids"},
+			},
+			PermRead: true, PermWrite: true, PermCreate: true, PermUnlink: true,
+		},
+	}
+}
+
+func (a *Addon) SeedData(ctx context.Context, env *odoo.Env) error {
+	if ok, _ := schema.HasTable(ctx, "product_template"); ok {
+		_, _ = db.Exec(ctx, `
+			INSERT INTO product_template (id, default_code, name, product_type, category_name, list_price, standard_price, tax_rate, uom_name, sale_ok, description_sale, company_id, active, created_at, updated_at)
+			VALUES
+				(1, 'LADOO-ENT-01', 'Ladoo ERP 企业版核心许可（私有化集群）', 'service', '核心软件', 280000, 80000, 6, '套', true, '含多公司、RBAC、动态建模与 Durable Workflows 持久审批引擎。', NULL, true, NOW(), NOW()),
+				(2, 'LADOO-IMP-02', 'ERP 定制实施与数据迁移服务', 'service', '实施服务', 120000, 55000, 6, '人月', true, '含原 Odoo 数据清洗迁移、定制插件开发与上线培训。', NULL, true, NOW(), NOW()),
+				(3, 'LADOO-WMS-03', '跨境云仓 OMS/WMS 智能协同套件', 'service', '行业套件', 360000, 110000, 6, '套', true, '支持多仓波次拣选、面单打印与实时库存对账。', NULL, true, NOW(), NOW()),
+				(4, 'HW-PDA-04', '工业级蓝牙 RFID 扫码终端 PDA', 'goods', '智能硬件', 4500, 2600, 13, '台', true, 'IP67 防护等级，原生对接 Ladoo 库存扫码 API。', NULL, true, NOW(), NOW()),
+				(5, 'LADOO-SLA-05', '年度 7×24 企业级运维 SLA 支持', 'service', '运维订阅', 48000, 15000, 6, '年', true, '专属架构师响应、版本升级与高可用巡检。', NULL, true, NOW(), NOW())
+			ON CONFLICT (default_code) DO NOTHING
+		`)
+		_, _ = db.Exec(ctx, `SELECT setval(pg_get_serial_sequence('product_template', 'id'), COALESCE((SELECT MAX(id) FROM product_template), 1))`)
+	}
+
+	if ok, _ := schema.HasTable(ctx, "sale_order"); !ok {
+		return nil
+	}
+	count, _ := db.SelectOne[int64](ctx, `SELECT COUNT(*) FROM sale_order`)
+	if count > 0 {
+		return nil
+	}
+
+	// Seed 2 realistic multi-company orders (Shanghai HQ + Shenzhen Branch) with order lines
+	_, _ = db.Exec(ctx, `
+		INSERT INTO sale_order (id, name, partner_id, partner_name, opportunity_id, team_id, state, date_order, validity_date, payment_term, currency, amount_untaxed, amount_tax, amount_total, note, user_id, company_id, active, created_at, updated_at)
+		VALUES
+			(1, 'SO2026-0001', 1, '星辰智造科技有限公司', 1, 1, 'sent', '2026-12-15', '2027-01-15', '合同签订后30天付50%，上线验收付50%', 'CNY', 448000, 26880, 474880, '关联星辰智造 ERP 集群商机，含 1 套企业版许可 + 1 人月实施 + 1 年 SLA。', 1, 1, true, NOW(), NOW()),
+			(2, 'SO2026-0002', 4, '大湾区跨境云仓集团', 4, 2, 'sale', '2026-12-10', '2027-01-10', '预付40%，验收60%', 'CNY', 615000, 43200, 658200, '已签署正式合同，交付跨境云仓 OMS/WMS 套件及 30 台 RFID 扫码终端。', 2, 2, true, NOW(), NOW())
+		ON CONFLICT (name) DO NOTHING
+	`)
+	_, _ = db.Exec(ctx, `SELECT setval(pg_get_serial_sequence('sale_order', 'id'), COALESCE((SELECT MAX(id) FROM sale_order), 1))`)
+
+	_, _ = db.Exec(ctx, `
+		INSERT INTO sale_order_line (order_id, sequence, product_id, name, product_uom_qty, uom_name, price_unit, discount, tax_rate, price_subtotal, price_tax, price_total, company_id, created_at, updated_at)
+		VALUES
+			(1, 10, 1, 'Ladoo ERP 企业版核心许可（私有化集群）', 1, '套', 280000, 0, 6, 280000, 16800, 296800, 1, NOW(), NOW()),
+			(1, 20, 2, 'ERP 定制实施与数据迁移服务', 1, '人月', 120000, 0, 6, 120000, 7200, 127200, 1, NOW(), NOW()),
+			(1, 30, 5, '年度 7×24 企业级运维 SLA 支持', 1, '年', 48000, 0, 6, 48000, 2880, 50880, 1, NOW(), NOW()),
+			(2, 10, 3, '跨境云仓 OMS/WMS 智能协同套件', 1, '套', 360000, 0, 6, 360000, 21600, 381600, 2, NOW(), NOW()),
+			(2, 20, 2, 'ERP 定制实施与数据迁移服务', 1, '人月', 120000, 0, 6, 120000, 7200, 127200, 2, NOW(), NOW()),
+			(2, 30, 4, '工业级蓝牙 RFID 扫码终端 PDA', 30, '台', 4500, 0, 13, 135000, 17550, 152550, 2, NOW(), NOW())
+	`)
+	_ = RecalculateOrderTotals(ctx, 1)
+	_ = RecalculateOrderTotals(ctx, 2)
+
+	return nil
+}
+
+func actor(env *odoo.Env) (string, int64) {
+	if env == nil {
+		return "System", 0
+	}
+	return env.UserName, env.UID
+}
+
+func logMsg(ctx context.Context, model string, resID int64, author string, uid int64, body string) {
+	if ok, _ := schema.HasTable(ctx, "mail_message"); !ok {
+		return
+	}
+	_, _ = db.Exec(ctx, `
+		INSERT INTO mail_message (model, res_id, author_name, author_uid, message_type, body, created_at, updated_at)
+		VALUES (?, ?, ?, ?, 'notification', ?, NOW(), NOW())
+	`, model, resID, author, uid, body)
+}
+
+func toFloat(v any) float64 {
+	switch n := v.(type) {
+	case float64:
+		return n
+	case float32:
+		return float64(n)
+	case int:
+		return float64(n)
+	case int64:
+		return float64(n)
+	default:
+		return 0
+	}
+}
+
+func toInt64(v any) int64 {
+	switch n := v.(type) {
+	case int64:
+		return n
+	case int:
+		return int64(n)
+	case float64:
+		return int64(n)
+	default:
+		return 0
+	}
+}
+
+func round2(v float64) float64 {
+	return math.Round(v*100) / 100
+}

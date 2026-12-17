@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ControlPanel, { type SearchFilterDef } from '@/components/control-panel/ControlPanel.vue'
 import ListView from '@/components/views/ListView.vue'
 import KanbanView from '@/components/views/KanbanView.vue'
@@ -10,6 +10,7 @@ import { useSessionStore } from '@/stores/session'
 import type { ViewBundle, ViewType } from '@/types/odoo'
 
 const route = useRoute()
+const router = useRouter()
 const store = useSessionStore()
 
 const bundle = ref<ViewBundle | null>(null)
@@ -74,7 +75,15 @@ async function loadMetadataAndRecords(resetView = false) {
     const res = await odooApi.searchRead(act.res_model, { domain: buildDomain(), limit: 80 })
     records.value = res.records
     total.value = res.total
-    if (selectedRecord.value?.id) {
+
+    const queryRecordId = Number(route.query.recordId || 0)
+    if (resetView && queryRecordId > 0) {
+      const target = res.records.find((r) => Number(r.id) === queryRecordId)
+      if (target) {
+        selectedRecord.value = target
+        viewMode.value = 'form'
+      }
+    } else if (selectedRecord.value?.id) {
       const updated = res.records.find((r) => Number(r.id) === Number(selectedRecord.value?.id))
       if (updated) selectedRecord.value = updated
     }
@@ -180,7 +189,16 @@ async function handleMoveStage(payload: { id: number; field: string; value: stri
 async function handleWorkflow(method: string) {
   if (!bundle.value || !selectedRecord.value?.id) return
   try {
-    await odooApi.callKW(bundle.value.model, method, [Number(selectedRecord.value.id)])
+    const res: any = await odooApi.callKW(bundle.value.model, method, [Number(selectedRecord.value.id)])
+    // Support Odoo cross-model actions (e.g. CRM action_new_quotation -> open newly created sale.order)
+    if (res?.open_action && res?.open_id) {
+      await router.push({
+        name: 'action',
+        params: { actionXmlId: res.open_action },
+        query: { recordId: String(res.open_id) },
+      })
+      return
+    }
     await loadMetadataAndRecords(false)
   } catch (err: any) {
     errorMsg.value = err?.message || '状态流转失败'

@@ -4,6 +4,7 @@ import { Save, RotateCcw, Trash2, Send, MessageSquare, Bell, Workflow, CheckCirc
 import type { FieldSpec, MailMessage, StateAction, ViewBundle } from '@/types/odoo'
 import { useSessionStore } from '@/stores/session'
 import { odooApi } from '@/api/client'
+import One2ManyOrderLines from './One2ManyOrderLines.vue'
 
 const props = defineProps<{
   bundle: ViewBundle
@@ -54,7 +55,10 @@ const groups = computed<Array<{ title: string; fields: string[] }>>(() => {
 })
 
 const tabs = computed<Array<{ title: string; fields: string[] }>>(() => arch.value.tabs || [])
+const one2manyConfig = computed(() => arch.value.one2many || null)
+const totalFields = computed<string[]>(() => arch.value.totals || [])
 const showChatter = computed(() => Boolean(arch.value.chatter) && !isNew.value)
+const supportsDurableApproval = computed(() => !isNew.value && (props.bundle.model === 'crm.lead' || props.bundle.model === 'sale.order'))
 
 function hydrateForm() {
   Object.keys(form).forEach((k) => delete form[k])
@@ -132,8 +136,13 @@ async function handleStartApproval() {
   approvalBusy.value = true
   approvalBanner.value = ''
   try {
-    await odooApi.startLeadApproval(Number(props.record.id))
-    approvalBanner.value = '已启动 Laravel Go Durable Workflow（审批等待中，重启服务不丢失状态）。'
+    if (props.bundle.model === 'sale.order') {
+      await odooApi.startSaleApproval(Number(props.record.id))
+      approvalBanner.value = '已启动销售订单持久化审批流（Laravel Go Durable Workflow，重启不丢失状态）。'
+    } else {
+      await odooApi.startLeadApproval(Number(props.record.id))
+      approvalBanner.value = '已启动商机持久化审批流（Laravel Go Durable Workflow，重启不丢失状态）。'
+    }
     await loadMessages()
   } catch (err: any) {
     approvalBanner.value = err?.message || '发起审批失败'
@@ -147,8 +156,13 @@ async function handleDecideApproval(approved: boolean) {
   approvalBusy.value = true
   approvalBanner.value = ''
   try {
-    await odooApi.decideLeadApproval(Number(props.record.id), approved, approved ? '同意签约立项' : '需补充报价利润测算')
-    approvalBanner.value = approved ? '审批已通过，Durable Workflow 已自动流转商机至赢单。' : '审批已驳回并记录到 Chatter。'
+    if (props.bundle.model === 'sale.order') {
+      await odooApi.decideSaleApproval(Number(props.record.id), approved, approved ? '批准报价并确认订单' : '请核对折扣与税率')
+      approvalBanner.value = approved ? '订单审批已通过，Durable Workflow 已自动确认订单 [sale]。' : '订单审批已驳回并记录到 Chatter。'
+    } else {
+      await odooApi.decideLeadApproval(Number(props.record.id), approved, approved ? '同意签约立项' : '需补充报价利润测算')
+      approvalBanner.value = approved ? '审批已通过，Durable Workflow 已自动流转商机至赢单。' : '审批已驳回并记录到 Chatter。'
+    }
     await loadMessages()
     emit('refresh')
   } catch (err: any) {
@@ -239,9 +253,9 @@ function wfButtonClass(style?: string) {
       </div>
     </div>
 
-    <!-- Laravel Go Durable Workflow Bar (for crm.lead) -->
+    <!-- Laravel Go Durable Workflow Bar (for crm.lead & sale.order) -->
     <div
-      v-if="bundle.model === 'crm.lead' && !isNew"
+      v-if="supportsDurableApproval"
       class="bg-white border border-[#E2E6EC] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
     >
       <div class="flex items-center gap-2 text-xs text-slate-700">
@@ -375,6 +389,35 @@ function wfButtonClass(style?: string) {
                     class="w-full h-8 px-2.5 rounded-md border border-slate-300 focus:border-[#714B67] focus:outline-none text-xs text-slate-800 read-only:bg-slate-50 read-only:text-slate-500"
                   />
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- One2Many Inline Subtable (e.g. sale.order.line inside sale.order) -->
+          <One2ManyOrderLines
+            v-if="one2manyConfig && !isNew"
+            :title="one2manyConfig.title"
+            :child-model="one2manyConfig.model"
+            :inverse-field="one2manyConfig.inverse_field"
+            :product-model="one2manyConfig.product_model"
+            :parent-id="Number(record?.id)"
+            :readonly="form.state === 'done' || form.state === 'cancel'"
+            @changed="emit('refresh')"
+          />
+
+          <!-- Odoo Order Totals Summary Box -->
+          <div v-if="totalFields.length > 0" class="mt-5 flex justify-end">
+            <div class="w-full sm:w-72 rounded-lg bg-[#F8F9FB] border border-slate-200 p-4 space-y-2 text-xs">
+              <div
+                v-for="(tf, idx) in totalFields"
+                :key="tf"
+                class="flex items-center justify-between"
+                :class="idx === totalFields.length - 1 ? 'pt-2 border-t border-slate-200 text-sm font-bold text-[#714B67]' : 'text-slate-600'"
+              >
+                <span>{{ fieldOf(tf)?.label || tf }}</span>
+                <span class="tabular-nums">
+                  ¥ {{ Number(form[tf] || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                </span>
               </div>
             </div>
           </div>

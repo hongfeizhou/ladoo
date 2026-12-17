@@ -63,7 +63,9 @@ func API(route *routing.Router, cfg *config.Config) {
 	protected.Get("/chatter/{model}/{id}/messages", chatter.Index)
 	protected.Post("/chatter/{model}/{id}/messages", chatter.Store)
 
-	// Durable Workflows (go.laravel.com/workflow) for CRM Deal Approval
+	// Durable Workflows (go.laravel.com/workflow) for CRM Deal & Sales Order Approval
 	protected.Post("/workflows/crm/leads/{id}/approval", approvals.Store)
 	protected.Post("/workflows/crm/leads/{id}/approval/decide", approvals.Decide)
+	protected.Post("/workflows/sale/orders/{id}/approval", approvals.StoreSale)
+	protected.Post("/workflows/sale/orders/{id}/approval/decide", approvals.DecideSale)
 }

@@ -25,9 +25,9 @@ func (*OdooInit) Run(ctx context.Context, c *console.Console) error {
 		return fmt.Errorf("sync modules: %w", err)
 	}
 
-	c.Info("==> [2/2] Installing 'base' and 'crm' addons & seeding demo data...")
+	c.Info("==> [2/2] Installing 'base', 'crm', and 'sale' addons & seeding demo data...")
 	env := kernel.SuperuserEnv(ctx, 1)
-	for _, modName := range []string{"base", "crm"} {
+	for _, modName := range []string{"base", "crm", "sale"} {
 		installed, err := k.Modules.Install(ctx, env, modName)
 		if err != nil {
 			return fmt.Errorf("install %s: %w", modName, err)
@@ -35,6 +35,6 @@ func (*OdooInit) Run(ctx context.Context, c *console.Console) error {
 		c.Line(fmt.Sprintf("    Module %-8s ready (newly installed: %v)", modName, installed))
 	}
 
-	c.Success("Gooo (Laravel for Go) initialization complete! Login: admin/admin123 or demo/demo123")
+	c.Success("Ladoo (Laravel for Go x Odoo) initialization complete! Login: admin/admin123 or demo/demo123")
 	return nil
 }

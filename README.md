@@ -36,9 +36,9 @@ ladoo/
 │   ├── bootstrap/app.go              # 显式装配路由、CORS、PG 驱动、迁移、命令、Workflows、Services
 │   ├── services/services.go          # Services{Odoo *kernel.Kernel} 显式注入
 │   ├── odoo/                         # ★ Odoo 核心内核 (domain / registry / security / module / engine / kernel)
-│   ├── addons/                       # ★ 官方标准模块 (base 核心模块 / crm 商机漏斗)
+│   ├── addons/                       # ★ 官方标准模块 (base 核心 / crm 线索商机团队阶段 / sale 产品报价订单明细)
 │   ├── extra_addons/                 # ★ 第三方 / 社区扩展目录 (支持 LADOO_ADDONS_PATHS 零编译扫描 manifest.json，内置 cms_blog & partner_rating)
-│   ├── workflows/                    # ★ Laravel Go Durable Workflows (72h 商机持久审批流)
+│   ├── workflows/                    # ★ Laravel Go Durable Workflows (72h 商机与销售订单持久审批流)
 │   ├── handlers/                     # 资源处理器 (auth / datasets / chatter / modules / metadata / approvals)
 │   ├── commands/                     # CLI 命令 (odoo:init / odoo:modules)
 │   ├── database/migrations/          # 前向迁移 (workflow.CreateTables + 13 张 PostgreSQL ir_*/res_* 表)

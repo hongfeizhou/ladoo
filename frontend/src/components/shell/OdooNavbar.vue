@@ -14,6 +14,8 @@ import {
   Settings,
   ShieldCheck,
   Radio,
+  ShoppingBag,
+  FileText,
 } from 'lucide-vue-next'
 import { useSessionStore } from '@/stores/session'
 import type { MenuNode } from '@/types/odoo'
@@ -39,6 +41,10 @@ function iconFor(name?: string) {
       return Users
     case 'kanban':
       return Kanban
+    case 'shopping-bag':
+      return ShoppingBag
+    case 'file-text':
+      return FileText
     case 'settings':
       return Settings
     default:
