@@ -39,6 +39,9 @@
 - **Dual-Layer RBAC & Multi-Company Isolation (`backend/odoo/security` & `domain`)**
   - Enforces `ir.model.access` (model-level CRUD matrix) and `ir.rule` (row-level security + multi-company scoping).
   - Polish-notation Odoo Domain parser compiled into allowlist-validated, parameterized PostgreSQL (`$1/$2`) SQL.
+- **Odoo-Style i18n & Loadable Language Packs (`backend/odoo/i18n` & `backend/i18n/`)**
+  - Canonical **English (`en_US`)** defaults across all menus, actions, fields, views, and UI chrome.
+  - On-demand language packs (`zh_CN`, `ja_JP`, tracked in `res.lang`) with automatic merging of per-addon `<addon>/i18n/<lang>.json` packs and live navbar switching without page reload.
 - **Native Durable Approval Workflows (`backend/workflows`)**
   - Powered by `go.laravel.com/workflow` (`StartOnce` + `WaitWithin(72h)` + typed `workflow.Token`) for crash- and restart-safe approvals on both `crm.lead` and `sale.order`.
 
@@ -51,21 +54,24 @@ ladoo/
 ├── backend/                          # Official Laravel for Go (go.laravel.com v0.4.0)
 │   ├── bootstrap/app.go              # Explicit wiring: routes, CORS, PG driver, migrations, commands, workflows, services
 │   ├── services/services.go          # Explicit DI container: Services{Odoo *kernel.Kernel}
-│   ├── odoo/                         # Core Odoo kernel (domain / registry / security / module / engine / kernel)
+│   ├── odoo/                         # Core Odoo kernel (domain / registry / security / module / engine / i18n / kernel)
 │   ├── addons/                       # Official standard addons (base / crm / sale)
-│   ├── extra_addons/                 # Third-party & community addons (cms_blog manifest.json / partner_rating Go _inherit)
+│   ├── extra_addons/                 # Third-party & community addons (cms_blog manifest.json + i18n/, partner_rating Go _inherit)
+│   ├── i18n/                         # Core language packs (en_US.json default / zh_CN.json / ja_JP.json)
 │   ├── workflows/                    # Laravel for Go Durable Workflows (72h approval flows for CRM leads & Sales orders)
-│   ├── handlers/                     # HTTP handlers (auth / datasets / chatter / modules / metadata / approvals)
+│   ├── handlers/                     # HTTP handlers (auth / datasets / chatter / modules / metadata / approvals / i18n)
 │   ├── commands/                     # CLI commands (odoo:init / odoo:modules)
 │   ├── database/migrations/          # Forward migrations (workflow tables + PostgreSQL ir_*/res_*/crm_*/sale_* tables)
-│   └── routes/api.go                 # /api/v1/* REST & Odoo Dataset API
+│   └── routes/api.go                 # /api/v1/* REST, Odoo Dataset & i18n API
 ├── frontend/                         # Vue 3 + Vite + TypeScript + Pinia + Tailwind CSS v4 Odoo-style Web Client
 │   ├── public/ladoo-icon.svg         # Ladoo vector icon
-│   └── src/                          # api / stores / router / components (shell, control-panel, views) / views
+│   └── src/                          # api / stores / router / i18n / components (shell, control-panel, views) / views
 ├── deploy/nginx.conf                 # Production Nginx reverse-proxy configuration
-├── docs/ladoo-icon.svg               # Project Logo
+├── docs/                             # Project Logo & Bilingual Developer Guides (DEVELOPER_GUIDE.md / .zh-CN.md)
 ├── docker-compose.yml                # Local development stack
-└── docker-compose.prod.yml           # Production stack (PostgreSQL 16 + Backend + Queue Worker + Nginx)
+├── docker-compose.prod.yml           # Production stack (PostgreSQL 16 + Backend + Queue Worker + Nginx)
+├── README.md                         # English documentation (default)
+└── README.zh-CN.md                   # Simplified Chinese documentation
 ```
 
 ---
@@ -117,6 +123,9 @@ LADOO_ADDONS_PATHS=./extra_addons
 
 # Compiled Go third-party addons allowlist: * (all) | none | comma-separated module names
 LADOO_EXTRA_ADDONS=*
+
+# Core i18n language packs directory (en_US canonical default + loadable zh_CN/ja_JP packs)
+LADOO_I18N_PATH=./i18n
 ```
 
 ---

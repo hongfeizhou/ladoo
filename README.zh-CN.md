@@ -39,6 +39,9 @@
 - **双层 RBAC 与多公司隔离 (`backend/odoo/security` & `domain`)**
   - 实现 `ir.model.access`（模型 CRUD 权限矩阵）与 `ir.rule`（行级安全 + 多公司自动隔离）。
   - 内置波兰表示法 Domain 解析器，编译为白名单校验的参数化 PostgreSQL `$1/$2` SQL。
+- **Odoo 风格国际化与按需语言包 (`backend/odoo/i18n` & `backend/i18n/`)**
+  - 默认全部菜单、动作、字段、视图与界面文案采用 **英文（`en_US`）** 作为标准源文本。
+  - 支持按需加载语言包（内置 `zh_CN` 简体中文、`ja_JP` 日文，记录于 `res.lang`），自动合并第三方插件 `<addon>/i18n/<lang>.json` 译文，顶栏一键无刷新切换。
 - **原生持久化审批工作流 (`backend/workflows`)**
   - 基于 `go.laravel.com/workflow` 实现跨天/重启不丢状态的 Durable Workflow（`StartOnce` + `WaitWithin(72h)` + 类型安全 `workflow.Token` 恢复），已接入商机与销售订单审批。
 
@@ -51,21 +54,24 @@ ladoo/
 ├── backend/                          # 官方 Laravel for Go (go.laravel.com v0.4.0)
 │   ├── bootstrap/app.go              # 显式装配路由、CORS、PG 驱动、迁移、命令、Workflows、Services
 │   ├── services/services.go          # Services{Odoo *kernel.Kernel} 显式注入
-│   ├── odoo/                         # ★ Odoo 核心内核 (domain / registry / security / module / engine / kernel)
-│   ├── addons/                       # ★ 官方标准模块 (base 核心 / crm 线索商机团队阶段 / sale 产品报价订单明细)
-│   ├── extra_addons/                 # ★ 第三方 / 社区扩展目录 (支持 LADOO_ADDONS_PATHS 零编译扫描 manifest.json，内置 cms_blog & partner_rating)
+│   ├── odoo/                         # ★ Odoo 核心内核 (domain / registry / security / module / engine / i18n / kernel)
+│   ├── addons/                       # ★ 官方标准模块 (base 核心与 res.lang / crm 线索商机团队阶段 / sale 产品报价订单明细)
+│   ├── extra_addons/                 # ★ 第三方 / 社区扩展目录 (LADOO_ADDONS_PATHS 零编译扫描 manifest.json + i18n/，内置 cms_blog & partner_rating)
+│   ├── i18n/                         # ★ 核心语言包目录 (en_US.json 默认基准 / zh_CN.json / ja_JP.json)
 │   ├── workflows/                    # ★ Laravel Go Durable Workflows (72h 商机与销售订单持久审批流)
-│   ├── handlers/                     # 资源处理器 (auth / datasets / chatter / modules / metadata / approvals)
+│   ├── handlers/                     # 资源处理器 (auth / datasets / chatter / modules / metadata / approvals / i18n)
 │   ├── commands/                     # CLI 命令 (odoo:init / odoo:modules)
 │   ├── database/migrations/          # 前向迁移 (workflow.CreateTables + PostgreSQL ir_*/res_*/crm_*/sale_* 表)
-│   └── routes/api.go                 # /api/v1/* REST & Odoo Dataset 接口
+│   └── routes/api.go                 # /api/v1/* REST、Odoo Dataset 与 i18n 接口
 ├── frontend/                         # Vue 3 + Vite + TypeScript + Pinia + Tailwind CSS v4 仿 Odoo Web Client
 │   ├── public/ladoo-icon.svg         # Ladoo 糖球矢量图标
-│   └── src/                          # api / stores / router / components (shell, control-panel, views) / views
+│   └── src/                          # api / stores / router / i18n / components (shell, control-panel, views) / views
 ├── deploy/nginx.conf                 # Nginx 生产反代配置
-├── docs/ladoo-icon.svg               # 项目 Logo
+├── docs/                             # 项目 Logo 与中英双语开发手册 (DEVELOPER_GUIDE.md / .zh-CN.md)
 ├── docker-compose.yml                # 本地开发编排
-└── docker-compose.prod.yml           # 生产容器编排 (PostgreSQL 16 + Backend + Queue Worker + Nginx)
+├── docker-compose.prod.yml           # 生产容器编排 (PostgreSQL 16 + Backend + Queue Worker + Nginx)
+├── README.md                         # 英文主文档（默认）
+└── README.zh-CN.md                   # 简体中文文档
 ```
 
 ---
@@ -117,6 +123,9 @@ LADOO_ADDONS_PATHS=./extra_addons
 
 # 编译期 Go 第三方插件白名单：*（全部启用）| none（全部禁用）| 逗号分隔模块名
 LADOO_EXTRA_ADDONS=*
+
+# 核心语言包目录（默认 en_US，按需加载 zh_CN / ja_JP 等语言包）
+LADOO_I18N_PATH=./i18n
 ```
 
 ---
