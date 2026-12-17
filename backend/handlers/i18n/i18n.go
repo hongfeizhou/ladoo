@@ -24,7 +24,7 @@ func Languages(r *web.Request) *web.Response {
 // Translations returns the loaded translation catalog for the requested or active user language.
 func Translations(r *web.Request) *web.Response {
 	env, _ := odoo.EnvFrom(r)
-	lang := strings.TrimSpace(r.Query().Get("lang"))
+	lang := strings.TrimSpace(r.URL.Query().Get("lang"))
 	if lang == "" && env != nil {
 		lang = env.Lang
 	}
