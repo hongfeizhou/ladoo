@@ -1,0 +1,191 @@
+{
+  "manifest": {
+    "name": "cms_blog",
+    "title": "CMS 内容与文章发布",
+    "version": "1.0.0",
+    "category": "Website / CMS",
+    "source": "community",
+    "tags": ["cms", "web", "blog", "community"],
+    "summary": "零 Go 代码声明式第三方插件：仅通过 LADOO_ADDONS_PATHS 扫描 manifest.json 自动建表并生成看板/列表/表单与发布状态机",
+    "description": "Zero-compile declarative CMS Blog addon loaded dynamically from LADOO_ADDONS_PATHS without rebuilding the Go binary.",
+    "author": "Ladoo Community",
+    "depends": ["base"],
+    "auto_install": false,
+    "application": true,
+    "icon": "file-text",
+    "color": "#2563EB"
+  },
+  "models": [
+    {
+      "name": "cms.post",
+      "table_name": "cms_post",
+      "description": "CMS 文章",
+      "rec_name": "name",
+      "order": "id desc",
+      "multi_company": true,
+      "audit_track": true,
+      "state_field": "state",
+      "fields": [
+        { "name": "id", "label": "ID", "type": "integer", "readonly": true, "store": true, "sortable": true },
+        { "name": "name", "label": "文章标题", "type": "char", "required": true, "store": true, "sortable": true, "searchable": true },
+        { "name": "slug", "label": "URL Slug", "type": "char", "required": true, "store": true, "searchable": true },
+        { "name": "category", "label": "栏目分类", "type": "char", "store": true, "default": "产品动态", "searchable": true },
+        {
+          "name": "state",
+          "label": "发布状态",
+          "type": "selection",
+          "store": true,
+          "default": "draft",
+          "sortable": true,
+          "selection": [
+            { "key": "draft", "label": "草稿", "color": "slate" },
+            { "key": "review", "label": "待审校", "color": "amber" },
+            { "key": "published", "label": "已发布", "color": "emerald" },
+            { "key": "archived", "label": "已归档", "color": "rose" }
+          ]
+        },
+        { "name": "author_name", "label": "作者", "type": "char", "store": true, "default": "Ladoo Editorial" },
+        { "name": "summary", "label": "摘要", "type": "text", "store": true },
+        { "name": "body", "label": "正文内容 (Markdown)", "type": "text", "store": true },
+        { "name": "company_id", "label": "所属公司", "type": "many2one", "relation": "res.company", "store": true },
+        { "name": "active", "label": "有效", "type": "boolean", "store": true, "default": true }
+      ],
+      "workflow": [
+        { "name": "action_submit_review", "label": "提交审校", "from_states": ["draft"], "to_state": "review", "style": "primary" },
+        { "name": "action_publish", "label": "立即发布", "from_states": ["draft", "review"], "to_state": "published", "style": "success" },
+        { "name": "action_archive", "label": "归档下线", "from_states": ["published"], "to_state": "archived", "style": "danger" },
+        { "name": "action_back_draft", "label": "退回草稿", "from_states": ["review", "archived"], "to_state": "draft", "style": "secondary" }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "xml_id": "cms_blog.view_post_kanban",
+      "name": "cms.post.kanban",
+      "model": "cms.post",
+      "type": "kanban",
+      "priority": 10,
+      "arch": {
+        "group_by": "state",
+        "title_field": "name",
+        "badge_field": "state",
+        "card_fields": ["category", "slug", "author_name"],
+        "draggable": true
+      }
+    },
+    {
+      "xml_id": "cms_blog.view_post_list",
+      "name": "cms.post.list",
+      "model": "cms.post",
+      "type": "list",
+      "priority": 10,
+      "arch": {
+        "columns": ["name", "slug", "category", "state", "author_name", "company_id"],
+        "filters": [
+          { "name": "published", "label": "已发布", "domain": [["state", "=", "published"]] },
+          { "name": "drafts", "label": "草稿箱", "domain": [["state", "=", "draft"]] }
+        ]
+      }
+    },
+    {
+      "xml_id": "cms_blog.view_post_form",
+      "name": "cms.post.form",
+      "model": "cms.post",
+      "type": "form",
+      "priority": 10,
+      "arch": {
+        "title_field": "name",
+        "subtitle_field": "slug",
+        "statusbar": "state",
+        "groups": [
+          { "title": "发布信息", "fields": ["slug", "category", "author_name"] },
+          { "title": "状态与归属", "fields": ["state", "company_id", "active"] }
+        ],
+        "tabs": [
+          { "title": "正文内容", "fields": ["summary", "body"] }
+        ],
+        "chatter": true
+      }
+    }
+  ],
+  "actions": [
+    {
+      "xml_id": "cms_blog.action_posts",
+      "name": "文章管理",
+      "res_model": "cms.post",
+      "view_modes": ["kanban", "list", "form"],
+      "help": "由 manifest.json 零编译动态加载的 CMS 文章发布模块。"
+    }
+  ],
+  "menus": [
+    {
+      "xml_id": "cms_blog.menu_root",
+      "name": "CMS 内容",
+      "action_xml_id": "cms_blog.action_posts",
+      "sequence": 30,
+      "icon": "file-text",
+      "web_icon_color": "#2563EB"
+    }
+  ],
+  "access_rules": [
+    {
+      "xml_id": "cms_blog.acl_post_user",
+      "name": "cms.post internal user",
+      "model": "cms.post",
+      "group_xml_id": "base.group_user",
+      "perm_read": true,
+      "perm_write": true,
+      "perm_create": true,
+      "perm_unlink": false
+    },
+    {
+      "xml_id": "cms_blog.acl_post_sys",
+      "name": "cms.post admin",
+      "model": "cms.post",
+      "group_xml_id": "base.group_system",
+      "perm_read": true,
+      "perm_write": true,
+      "perm_create": true,
+      "perm_unlink": true
+    }
+  ],
+  "record_rules": [
+    {
+      "xml_id": "cms_blog.rule_post_multi_company",
+      "name": "CMS 文章多公司隔离规则",
+      "model": "cms.post",
+      "global": true,
+      "domain_force": ["|", ["company_id", "=", null], ["company_id", "in", "$company.allowed_ids"]],
+      "perm_read": true,
+      "perm_write": true,
+      "perm_create": true,
+      "perm_unlink": true
+    }
+  ],
+  "seed_records": {
+    "cms.post": [
+      {
+        "name": "Ladoo 架构解析：Laravel for Go 如何打造现代 Odoo 内核",
+        "slug": "ladoo-architecture-laravel-go-odoo",
+        "category": "技术架构",
+        "state": "published",
+        "author_name": "陈明 (Admin)",
+        "summary": "介绍 Ladoo 如何用原生 net/http、database/sql 与 Durable Workflows 重构模块化 ERP。",
+        "body": "# Ladoo\n\n通过 `LADOO_ADDONS_PATHS` 配置目录，第三方声明式模块无需重新编译 Go 即可热加载。",
+        "company_id": 1,
+        "active": true
+      },
+      {
+        "name": "零编译开发你的第一个 Ladoo 第三方插件",
+        "slug": "build-first-declarative-addon",
+        "category": "开发者指南",
+        "state": "review",
+        "author_name": "林悦 (华南业务)",
+        "summary": "只需一个 manifest.json 即可定义模型、视图、菜单、RBAC 权限和状态机。",
+        "body": "在 `LADOO_ADDONS_PATHS` 任意目录下新建 `my_app/manifest.json`，点击应用中心「刷新模块列表」即可安装。",
+        "company_id": 2,
+        "active": true
+      }
+    ]
+  }
+}

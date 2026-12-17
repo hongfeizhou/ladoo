@@ -16,6 +16,23 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
+// Reload rescans LADOO_ADDONS_PATHS on disk for new/updated declarative manifest.json addons.
+func Reload(r *web.Request) *web.Response {
+	env, _ := odoo.EnvFrom(r)
+	if env == nil || (!env.IsSuperuser && !env.HasGroup("base.group_system")) {
+		return web.JSON(map[string]any{"ok": false, "error": "only System Administrators can reload module paths"}).
+			WithStatus(http.StatusForbidden)
+	}
+	k := services.From(r).Odoo
+	if err := k.Modules.ReloadFromPaths(r); err != nil {
+		return web.JSON(map[string]any{"ok": false, "error": err.Error()}).WithStatus(http.StatusBadRequest)
+	}
+	return web.JSON(map[string]any{
+		"ok":   true,
+		"data": k.Modules.ListModules(),
+	})
+}
+
 func Install(r *web.Request) *web.Response {
 	env, _ := odoo.EnvFrom(r)
 	if env == nil || (!env.IsSuperuser && !env.HasGroup("base.group_system")) {

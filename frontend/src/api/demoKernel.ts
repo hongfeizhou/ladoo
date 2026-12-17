@@ -90,6 +90,26 @@ class DemoKernel {
       view_count: 1,
       menu_count: 0,
     },
+    {
+      name: 'cms_blog',
+      title: 'CMS 内容与文章发布',
+      version: '1.0.0',
+      category: 'Website / CMS',
+      source: 'community',
+      tags: ['cms', 'web', 'blog', 'community'],
+      summary: '零 Go 代码声明式第三方插件：仅通过 LADOO_ADDONS_PATHS 扫描 manifest.json 自动建表并生成看板/列表/表单与发布状态机',
+      description: 'Zero-compile declarative CMS Blog addon loaded dynamically from LADOO_ADDONS_PATHS without rebuilding the Go binary.',
+      author: 'Ladoo Community',
+      depends: ['base'],
+      auto_install: false,
+      application: true,
+      icon: 'file-text',
+      color: '#2563EB',
+      state: 'uninstalled',
+      model_count: 1,
+      view_count: 3,
+      menu_count: 1,
+    },
   ]
 
   private models: Record<string, ModelSpec> = {

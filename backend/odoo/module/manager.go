@@ -34,10 +34,11 @@ type ModuleInfo struct {
 }
 
 type Manager struct {
-	mu       sync.RWMutex
-	addons   map[string]odoo.Addon
-	states   map[string]ModuleState
-	registry *registry.Registry
+	mu          sync.RWMutex
+	addons      map[string]odoo.Addon
+	states      map[string]ModuleState
+	addonsPaths []string
+	registry    *registry.Registry
 }
 
 func NewManager(reg *registry.Registry) *Manager {
@@ -46,6 +47,42 @@ func NewManager(reg *registry.Registry) *Manager {
 		states:   make(map[string]ModuleState),
 		registry: reg,
 	}
+}
+
+// ConfigurePaths sets the disk directories scanned for declarative manifest.json addons
+// (analogous to Odoo's addons_path configuration) and loads them immediately.
+func (m *Manager) ConfigurePaths(paths []string) error {
+	m.mu.Lock()
+	m.addonsPaths = append([]string(nil), paths...)
+	m.mu.Unlock()
+	return m.ScanPaths()
+}
+
+// ScanPaths scans configured addonsPaths for declarative manifest.json third-party addons.
+func (m *Manager) ScanPaths() error {
+	m.mu.RLock()
+	paths := append([]string(nil), m.addonsPaths...)
+	m.mu.RUnlock()
+
+	for _, dir := range paths {
+		loaded, err := LoadDeclarativeDir(dir)
+		if err != nil {
+			return fmt.Errorf("scan addons path %q: %w", dir, err)
+		}
+		for _, addon := range loaded {
+			m.Register(addon)
+		}
+	}
+	return nil
+}
+
+// ReloadFromPaths rescans configured LADOO_ADDONS_PATHS directories and syncs with PostgreSQL
+// (mirrors Odoo's "Update Apps List" action).
+func (m *Manager) ReloadFromPaths(ctx context.Context) error {
+	if err := m.ScanPaths(); err != nil {
+		return err
+	}
+	return m.SyncFromDB(ctx)
 }
 
 func (m *Manager) Register(addon odoo.Addon) {

@@ -8,6 +8,7 @@ import type { ModuleInfo } from '@/types/odoo'
 const store = useSessionStore()
 const modules = ref<ModuleInfo[]>([])
 const busyModule = ref<string | null>(null)
+const reloading = ref(false)
 const notice = ref('')
 const sourceFilter = ref<'all' | 'official' | 'community'>('all')
 const activeTag = ref<string>('')
@@ -31,6 +32,19 @@ const filteredModules = computed(() => {
 
 async function loadModules() {
   modules.value = await odooApi.listModules()
+}
+
+async function handleReloadPaths() {
+  reloading.value = true
+  notice.value = ''
+  try {
+    modules.value = await odooApi.reloadModules()
+    notice.value = '已重新扫描 LADOO_ADDONS_PATHS 配置目录并同步最新声明式模块清单。'
+  } catch (err: any) {
+    notice.value = err?.message || '扫描模块目录失败'
+  } finally {
+    reloading.value = false
+  }
 }
 
 async function handleInstall(name: string) {
@@ -86,34 +100,47 @@ onMounted(loadModules)
         </p>
       </div>
 
-      <!-- Source filter segmented tabs -->
-      <div class="inline-flex rounded-lg border border-slate-200 bg-white p-1 text-xs">
+      <!-- Right: Reload disk paths + Source filter tabs -->
+      <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="px-3 py-1.5 rounded-md font-medium transition cursor-pointer"
-          :class="sourceFilter === 'all' ? 'bg-[#714B67] text-white' : 'text-slate-600 hover:text-slate-900'"
-          @click="sourceFilter = 'all'"
+          :disabled="reloading"
+          class="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer"
+          title="重新扫描 LADOO_ADDONS_PATHS 中的 manifest.json"
+          @click="handleReloadPaths"
         >
-          全部 ({{ modules.length }})
+          <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': reloading }" />
+          刷新模块列表
         </button>
-        <button
-          type="button"
-          class="px-3 py-1.5 rounded-md font-medium inline-flex items-center gap-1 transition cursor-pointer"
-          :class="sourceFilter === 'official' ? 'bg-[#714B67] text-white' : 'text-slate-600 hover:text-slate-900'"
-          @click="sourceFilter = 'official'"
-        >
-          <ShieldCheck class="w-3.5 h-3.5" />
-          官方模块
-        </button>
-        <button
-          type="button"
-          class="px-3 py-1.5 rounded-md font-medium inline-flex items-center gap-1 transition cursor-pointer"
-          :class="sourceFilter === 'community' ? 'bg-[#017E84] text-white' : 'text-slate-600 hover:text-slate-900'"
-          @click="sourceFilter = 'community'"
-        >
-          <Puzzle class="w-3.5 h-3.5" />
-          第三方 / 社区
-        </button>
+
+        <div class="inline-flex rounded-lg border border-slate-200 bg-white p-1 text-xs">
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-md font-medium transition cursor-pointer"
+            :class="sourceFilter === 'all' ? 'bg-[#714B67] text-white' : 'text-slate-600 hover:text-slate-900'"
+            @click="sourceFilter = 'all'"
+          >
+            全部 ({{ modules.length }})
+          </button>
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-md font-medium inline-flex items-center gap-1 transition cursor-pointer"
+            :class="sourceFilter === 'official' ? 'bg-[#714B67] text-white' : 'text-slate-600 hover:text-slate-900'"
+            @click="sourceFilter = 'official'"
+          >
+            <ShieldCheck class="w-3.5 h-3.5" />
+            官方模块
+          </button>
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-md font-medium inline-flex items-center gap-1 transition cursor-pointer"
+            :class="sourceFilter === 'community' ? 'bg-[#017E84] text-white' : 'text-slate-600 hover:text-slate-900'"
+            @click="sourceFilter = 'community'"
+          >
+            <Puzzle class="w-3.5 h-3.5" />
+            第三方 / 社区
+          </button>
+        </div>
       </div>
     </div>
 

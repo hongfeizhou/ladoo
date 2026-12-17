@@ -164,6 +164,11 @@ export const odooApi = {
     return request<ModuleInfo[]>('/modules')
   },
 
+  async reloadModules(): Promise<ModuleInfo[]> {
+    if (ctx.demoMode) return demoKernel.listModules()
+    return request<ModuleInfo[]>('/modules/reload', { method: 'POST' })
+  },
+
   async installModule(name: string) {
     if (ctx.demoMode) return { modules: demoKernel.setModuleState(name, 'installed') }
     return request(`/modules/${encodeURIComponent(name)}/install`, { method: 'POST' })

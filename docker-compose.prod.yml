@@ -39,6 +39,8 @@ services:
       WORKFLOW_STORE: database
       BCRYPT_ROUNDS: "10"
       INERTIA_SSR: "false"
+      LADOO_ADDONS_PATHS: ${LADOO_ADDONS_PATHS:-./extra_addons}
+      LADOO_EXTRA_ADDONS: ${LADOO_EXTRA_ADDONS:-*}
     ports:
       - "8091:8069"
     depends_on:

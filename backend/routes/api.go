@@ -44,6 +44,7 @@ func API(route *routing.Router, cfg *config.Config) {
 
 	// Modular Plugin Lifecycle (Apps Store)
 	protected.Get("/modules", modules.Index)
+	protected.Post("/modules/reload", modules.Reload)
 	protected.Post("/modules/{name}/install", modules.Install)
 	protected.Post("/modules/{name}/upgrade", modules.Upgrade)
 	protected.Post("/modules/{name}/uninstall", modules.Uninstall)
