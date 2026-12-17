@@ -197,6 +197,8 @@ type Manifest struct {
 	Title       string   `json:"title"`
 	Version     string   `json:"version"`
 	Category    string   `json:"category"`
+	Source      string   `json:"source"` // official | community
+	Tags        []string `json:"tags"`
 	Summary     string   `json:"summary"`
 	Description string   `json:"description"`
 	Author      string   `json:"author"`

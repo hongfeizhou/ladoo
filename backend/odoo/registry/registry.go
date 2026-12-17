@@ -129,11 +129,11 @@ func mergeViewArch(base, patch map[string]any) map[string]any {
 		out[k] = v
 	}
 	for k, v := range patch {
-		if baseArr, ok := out[k].([]any); ok {
-			if patchArr, ok2 := v.([]any); ok2 {
-				merged := make([]any, 0, len(baseArr)+len(patchArr))
-				merged = append(merged, baseArr...)
-				merged = append(merged, patchArr...)
+		if baseSlice, ok := toAnySlice(out[k]); ok {
+			if patchSlice, ok2 := toAnySlice(v); ok2 {
+				merged := make([]any, 0, len(baseSlice)+len(patchSlice))
+				merged = append(merged, baseSlice...)
+				merged = append(merged, patchSlice...)
 				out[k] = merged
 				continue
 			}
@@ -141,6 +141,21 @@ func mergeViewArch(base, patch map[string]any) map[string]any {
 		out[k] = v
 	}
 	return out
+}
+
+func toAnySlice(v any) ([]any, bool) {
+	switch s := v.(type) {
+	case []any:
+		return s, true
+	case []string:
+		out := make([]any, len(s))
+		for i, item := range s {
+			out[i] = item
+		}
+		return out, true
+	default:
+		return nil, false
+	}
 }
 
 func (r *Registry) RegisterAction(act odoo.ActionSpec) {

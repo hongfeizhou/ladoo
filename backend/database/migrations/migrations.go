@@ -12,4 +12,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000003_create_jobs_table", Run: createJobsTable},
 	{Name: "2026_12_01_000000_create_workflow_tables", Run: workflow.CreateTables},
 	{Name: "2026_12_01_000001_create_odoo_kernel_tables", Run: createOdooKernelTables},
+	{Name: "2026_12_17_000002_add_module_source_and_tags", Run: addModuleSourceAndTags},
 }

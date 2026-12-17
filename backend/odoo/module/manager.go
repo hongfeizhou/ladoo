@@ -84,8 +84,10 @@ func (m *Manager) SyncFromDB(ctx context.Context) error {
 		}
 	}
 
+	hasMetaCols, _ := schema.HasColumns(ctx, "ir_module_module", "source", "tags")
+
 	for name, addon := range m.addons {
-		manifest := addon.Manifest()
+		manifest := normalizeManifest(addon.Manifest())
 		state := m.states[name]
 		if state == "" {
 			state = StateUninstalled
@@ -95,25 +97,50 @@ func (m *Manager) SyncFromDB(ctx context.Context) error {
 			m.states[name] = state
 		}
 		depsJSON, _ := json.Marshal(manifest.Depends)
-		_, _ = db.Exec(ctx, `
-			INSERT INTO ir_module_module (name, title, version, category, summary, description, author, depends, application, auto_install, icon, color, state, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, NOW(), NOW())
-			ON CONFLICT (name) DO UPDATE SET
-				title = EXCLUDED.title,
-				version = EXCLUDED.version,
-				category = EXCLUDED.category,
-				summary = EXCLUDED.summary,
-				description = EXCLUDED.description,
-				author = EXCLUDED.author,
-				depends = EXCLUDED.depends,
-				application = EXCLUDED.application,
-				auto_install = EXCLUDED.auto_install,
-				icon = EXCLUDED.icon,
-				color = EXCLUDED.color,
-				updated_at = NOW()
-		`, manifest.Name, manifest.Title, manifest.Version, manifest.Category, manifest.Summary,
-			manifest.Description, manifest.Author, string(depsJSON), manifest.Application,
-			manifest.AutoInstall, manifest.Icon, manifest.Color, string(state))
+		if hasMetaCols {
+			tagsJSON, _ := json.Marshal(manifest.Tags)
+			_, _ = db.Exec(ctx, `
+				INSERT INTO ir_module_module (name, title, version, category, source, tags, summary, description, author, depends, application, auto_install, icon, color, state, created_at, updated_at)
+				VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, NOW(), NOW())
+				ON CONFLICT (name) DO UPDATE SET
+					title = EXCLUDED.title,
+					version = EXCLUDED.version,
+					category = EXCLUDED.category,
+					source = EXCLUDED.source,
+					tags = EXCLUDED.tags,
+					summary = EXCLUDED.summary,
+					description = EXCLUDED.description,
+					author = EXCLUDED.author,
+					depends = EXCLUDED.depends,
+					application = EXCLUDED.application,
+					auto_install = EXCLUDED.auto_install,
+					icon = EXCLUDED.icon,
+					color = EXCLUDED.color,
+					updated_at = NOW()
+			`, manifest.Name, manifest.Title, manifest.Version, manifest.Category, manifest.Source, string(tagsJSON),
+				manifest.Summary, manifest.Description, manifest.Author, string(depsJSON), manifest.Application,
+				manifest.AutoInstall, manifest.Icon, manifest.Color, string(state))
+		} else {
+			_, _ = db.Exec(ctx, `
+				INSERT INTO ir_module_module (name, title, version, category, summary, description, author, depends, application, auto_install, icon, color, state, created_at, updated_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, NOW(), NOW())
+				ON CONFLICT (name) DO UPDATE SET
+					title = EXCLUDED.title,
+					version = EXCLUDED.version,
+					category = EXCLUDED.category,
+					summary = EXCLUDED.summary,
+					description = EXCLUDED.description,
+					author = EXCLUDED.author,
+					depends = EXCLUDED.depends,
+					application = EXCLUDED.application,
+					auto_install = EXCLUDED.auto_install,
+					icon = EXCLUDED.icon,
+					color = EXCLUDED.color,
+					updated_at = NOW()
+			`, manifest.Name, manifest.Title, manifest.Version, manifest.Category, manifest.Summary,
+				manifest.Description, manifest.Author, string(depsJSON), manifest.Application,
+				manifest.AutoInstall, manifest.Icon, manifest.Color, string(state))
+		}
 	}
 	m.mu.Unlock()
 
@@ -357,7 +384,7 @@ func (m *Manager) ListModules() []ModuleInfo {
 
 	list := make([]ModuleInfo, 0, len(m.addons))
 	for name, addon := range m.addons {
-		manifest := addon.Manifest()
+		manifest := normalizeManifest(addon.Manifest())
 		list = append(list, ModuleInfo{
 			Manifest:   manifest,
 			State:      m.states[name],
@@ -373,9 +400,22 @@ func (m *Manager) ListModules() []ModuleInfo {
 		if list[j].Name == "base" {
 			return false
 		}
+		if list[i].Source != list[j].Source {
+			return list[i].Source == "official"
+		}
 		return list[i].Name < list[j].Name
 	})
 	return list
+}
+
+func normalizeManifest(m odoo.Manifest) odoo.Manifest {
+	if m.Source == "" {
+		m.Source = "official"
+	}
+	if m.Tags == nil {
+		m.Tags = []string{}
+	}
+	return m
 }
 
 func (m *Manager) persistAddonMetadata(ctx context.Context, addon odoo.Addon) {

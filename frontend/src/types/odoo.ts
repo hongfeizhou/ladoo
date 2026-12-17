@@ -136,6 +136,8 @@ export interface ModuleInfo {
   title: string
   version: string
   category: string
+  source: 'official' | 'community'
+  tags: string[]
   summary: string
   description: string
   author: string

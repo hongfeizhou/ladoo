@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/addons"
+	extraaddons "app/extra_addons"
 	"app/odoo/kernel"
 )
 
@@ -17,11 +18,12 @@ type Services struct {
 
 func New(env *config.Env, app *laravel.App) Services {
 	k := kernel.New()
-	addons.RegisterAll(k)
+	addons.RegisterOfficial(k)
+	extraaddons.RegisterExtra(k)
 
 	// Rebuild registry from AutoInstall addons immediately; sync DB states gracefully if migrated.
 	if err := k.Modules.SyncFromDB(app.Context(context.Background())); err != nil {
-		slog.Warn("gooo kernel db sync skipped before migration", "err", err)
+		slog.Warn("ladoo kernel db sync skipped before migration", "err", err)
 		_ = k.Modules.RebuildRegistry()
 	}
 

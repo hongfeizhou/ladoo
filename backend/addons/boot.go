@@ -6,7 +6,8 @@ import (
 	"app/odoo/kernel"
 )
 
-func RegisterAll(k *kernel.Kernel) {
+// RegisterOfficial registers all first-party official Ladoo modules.
+func RegisterOfficial(k *kernel.Kernel) {
 	k.Modules.Register(base.New())
 	k.Modules.Register(crm.New())
 }

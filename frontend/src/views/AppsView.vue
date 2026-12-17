@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Boxes, CheckCircle2, Download, RefreshCw, Trash2, GitBranch } from 'lucide-vue-next'
+import { computed, onMounted, ref } from 'vue'
+import { Boxes, CheckCircle2, Download, RefreshCw, Trash2, GitBranch, Tag, ShieldCheck, Puzzle } from 'lucide-vue-next'
 import { odooApi } from '@/api/client'
 import { useSessionStore } from '@/stores/session'
 import type { ModuleInfo } from '@/types/odoo'
@@ -9,6 +9,25 @@ const store = useSessionStore()
 const modules = ref<ModuleInfo[]>([])
 const busyModule = ref<string | null>(null)
 const notice = ref('')
+const sourceFilter = ref<'all' | 'official' | 'community'>('all')
+const activeTag = ref<string>('')
+
+const allTags = computed(() => {
+  const set = new Set<string>()
+  for (const m of modules.value) {
+    for (const t of m.tags || []) set.add(t)
+  }
+  return Array.from(set).sort()
+})
+
+const filteredModules = computed(() => {
+  return modules.value.filter((m) => {
+    const src = m.source || 'official'
+    if (sourceFilter.value !== 'all' && src !== sourceFilter.value) return false
+    if (activeTag.value && !(m.tags || []).includes(activeTag.value)) return false
+    return true
+  })
+})
 
 async function loadModules() {
   modules.value = await odooApi.listModules()
@@ -21,7 +40,7 @@ async function handleInstall(name: string) {
     await odooApi.installModule(name)
     await loadModules()
     await store.loadSession()
-    notice.value = `模块 ${name} 已按 DAG 依赖拓扑安装完成，菜单与模型已热加载。`
+    notice.value = `模块 ${name} 已按 DAG 依赖拓扑安装完成，菜单、字段与视图已热加载。`
   } catch (err: any) {
     notice.value = err?.message || '安装失败'
   } finally {
@@ -46,7 +65,7 @@ async function handleUninstall(name: string) {
     await odooApi.uninstallModule(name)
     await loadModules()
     await store.loadSession()
-    notice.value = `模块 ${name} 已卸载，顶栏菜单已自动更新。`
+    notice.value = `模块 ${name} 已卸载，顶栏菜单与注册表已自动更新。`
   } catch (err: any) {
     notice.value = err?.message || '卸载失败'
   } finally {
@@ -59,13 +78,69 @@ onMounted(loadModules)
 
 <template>
   <div class="max-w-6xl mx-auto p-6">
-    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
       <div>
-        <h1 class="text-xl font-bold text-slate-900 tracking-tight">应用中心 (Apps / 模块插件引擎)</h1>
+        <h1 class="text-xl font-bold text-slate-900 tracking-tight">应用中心 (Apps / 官方 &amp; 第三方插件引擎)</h1>
         <p class="text-xs text-slate-500 mt-1">
-          支持 Kahn 拓扑排序依赖解析、在线安装/升级/卸载与元数据热重载（对应后端 <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-700">odoo/module</code>）
+          官方模块位于 <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-700">backend/addons/</code>，第三方/社区扩展位于 <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-700">backend/extra_addons/</code>
         </p>
       </div>
+
+      <!-- Source filter segmented tabs -->
+      <div class="inline-flex rounded-lg border border-slate-200 bg-white p-1 text-xs">
+        <button
+          type="button"
+          class="px-3 py-1.5 rounded-md font-medium transition cursor-pointer"
+          :class="sourceFilter === 'all' ? 'bg-[#714B67] text-white' : 'text-slate-600 hover:text-slate-900'"
+          @click="sourceFilter = 'all'"
+        >
+          全部 ({{ modules.length }})
+        </button>
+        <button
+          type="button"
+          class="px-3 py-1.5 rounded-md font-medium inline-flex items-center gap-1 transition cursor-pointer"
+          :class="sourceFilter === 'official' ? 'bg-[#714B67] text-white' : 'text-slate-600 hover:text-slate-900'"
+          @click="sourceFilter = 'official'"
+        >
+          <ShieldCheck class="w-3.5 h-3.5" />
+          官方模块
+        </button>
+        <button
+          type="button"
+          class="px-3 py-1.5 rounded-md font-medium inline-flex items-center gap-1 transition cursor-pointer"
+          :class="sourceFilter === 'community' ? 'bg-[#017E84] text-white' : 'text-slate-600 hover:text-slate-900'"
+          @click="sourceFilter = 'community'"
+        >
+          <Puzzle class="w-3.5 h-3.5" />
+          第三方 / 社区
+        </button>
+      </div>
+    </div>
+
+    <!-- Tag filter bar -->
+    <div v-if="allTags.length > 0" class="flex flex-wrap items-center gap-1.5 mb-5">
+      <span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 mr-1">
+        <Tag class="w-3 h-3" />
+        标签筛选:
+      </span>
+      <button
+        type="button"
+        class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition cursor-pointer"
+        :class="!activeTag ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'"
+        @click="activeTag = ''"
+      >
+        全部标签
+      </button>
+      <button
+        v-for="tag in allTags"
+        :key="tag"
+        type="button"
+        class="px-2.5 py-1 rounded-full text-[11px] font-mono border transition cursor-pointer"
+        :class="activeTag === tag ? 'bg-[#714B67] text-white border-[#714B67]' : 'bg-white text-slate-600 border-slate-200 hover:border-[#714B67]/40'"
+        @click="activeTag = activeTag === tag ? '' : tag"
+      >
+        #{{ tag }}
+      </button>
     </div>
 
     <div
@@ -77,7 +152,7 @@ onMounted(loadModules)
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       <div
-        v-for="mod in modules"
+        v-for="mod in filteredModules"
         :key="mod.name"
         class="bg-white border border-[#E2E6EC] rounded-lg p-5 flex flex-col justify-between shadow-2xs hover:border-[#714B67]/40 transition"
       >
@@ -91,10 +166,18 @@ onMounted(loadModules)
                 <Boxes class="w-5 h-5" />
               </div>
               <div>
-                <h3 class="text-sm font-bold text-slate-900">{{ mod.title }}</h3>
-                <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 font-mono">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h3 class="text-sm font-bold text-slate-900">{{ mod.title }}</h3>
+                </div>
+                <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500 font-mono">
                   <span>{{ mod.name }}</span>
                   <span>v{{ mod.version }}</span>
+                  <span
+                    class="px-1.5 py-0.2 rounded text-[10px] font-sans font-semibold"
+                    :class="(mod.source || 'official') === 'official' ? 'bg-[#714B67]/10 text-[#714B67]' : 'bg-[#017E84]/12 text-[#017E84]'"
+                  >
+                    {{ (mod.source || 'official') === 'official' ? '官方' : '第三方' }}
+                  </span>
                 </div>
               </div>
             </div>
@@ -109,7 +192,20 @@ onMounted(loadModules)
 
           <p class="text-xs text-slate-600 leading-relaxed mt-4">{{ mod.summary }}</p>
 
-          <div class="mt-4 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+          <!-- Module Tags -->
+          <div v-if="mod.tags?.length" class="mt-3 flex flex-wrap gap-1">
+            <button
+              v-for="tag in mod.tags"
+              :key="tag"
+              type="button"
+              class="px-1.5 py-0.5 rounded bg-slate-50 hover:bg-[#714B67]/10 border border-slate-200 text-[10px] font-mono text-slate-600 hover:text-[#714B67] transition cursor-pointer"
+              @click="activeTag = tag"
+            >
+              #{{ tag }}
+            </button>
+          </div>
+
+          <div class="mt-3.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
             <span class="px-2 py-0.5 rounded bg-slate-100">{{ mod.model_count }} 模型</span>
             <span class="px-2 py-0.5 rounded bg-slate-100">{{ mod.view_count }} 视图</span>
             <span class="px-2 py-0.5 rounded bg-slate-100">{{ mod.menu_count }} 菜单</span>
