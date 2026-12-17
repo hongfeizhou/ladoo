@@ -1,0 +1,35 @@
+# Dependencies & build artifacts
+node_modules/
+frontend/node_modules/
+frontend/dist/
+backend/node_modules/
+backend/public/build/
+
+# Environment & local secrets
+.env
+backend/.env
+frontend/.env
+*.local
+
+# Go binaries & test outputs
+*.exe
+*.test
+*.out
+backend/gooo
+backend/ladoo
+backend/app
+
+# Runtime storage & logs
+backend/storage/logs/*.log
+backend/storage/framework/sessions/*
+!backend/storage/framework/sessions/.gitignore
+backend/storage/app/private/*
+!backend/storage/app/private/.gitignore
+backend/storage/app/public/*
+!backend/storage/app/public/.gitignore
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

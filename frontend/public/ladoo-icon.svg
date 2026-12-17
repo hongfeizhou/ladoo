@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Ladoo Logo">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#845878"/>
+      <stop offset="55%" stop-color="#714B67"/>
+      <stop offset="100%" stop-color="#53344B"/>
+    </linearGradient>
+    <radialGradient id="ladooSphere" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#FFE48A"/>
+      <stop offset="32%" stop-color="#F7B838"/>
+      <stop offset="72%" stop-color="#E28B17"/>
+      <stop offset="100%" stop-color="#B75E0B"/>
+    </radialGradient>
+    <radialGradient id="pearlHi" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#FFF2B8" stop-opacity="0.9"/>
+      <stop offset="55%" stop-color="#F6B22B" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#C86F0E" stop-opacity="0.25"/>
+    </radialGradient>
+    <radialGradient id="dropShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2D1627" stop-opacity="0.55"/>
+      <stop offset="70%" stop-color="#2D1627" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#2D1627" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pistachioGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A7E87A"/>
+      <stop offset="55%" stop-color="#5DB95A"/>
+      <stop offset="100%" stop-color="#2F7D3E"/>
+    </linearGradient>
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    </linearGradient>
+    <clipPath id="ladooClip">
+      <circle cx="128" cy="128" r="76"/>
+    </clipPath>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bgGrad)"/>
+  <rect x="10" y="10" width="236" height="236" rx="54" fill="none" stroke="url(#rimStroke)" stroke-width="2.5"/>
+  <ellipse cx="128" cy="204" rx="64" ry="15" fill="url(#dropShadow)"/>
+  <circle cx="128" cy="128" r="76" fill="url(#ladooSphere)"/>
+  <g clip-path="url(#ladooClip)">
+    <circle cx="88" cy="96" r="13" fill="url(#pearlHi)"/>
+    <circle cx="114" cy="84" r="14" fill="url(#pearlHi)"/>
+    <circle cx="144" cy="88" r="13" fill="url(#pearlHi)"/>
+    <circle cx="168" cy="108" r="12" fill="url(#pearlHi)"/>
+    <circle cx="76" cy="124" r="14" fill="url(#pearlHi)"/>
+    <circle cx="102" cy="116" r="15" fill="url(#pearlHi)"/>
+    <circle cx="130" cy="114" r="14" fill="url(#pearlHi)"/>
+    <circle cx="158" cy="130" r="13" fill="url(#pearlHi)"/>
+    <circle cx="182" cy="136" r="12" fill="url(#pearlHi)"/>
+    <circle cx="88" cy="152" r="14" fill="url(#pearlHi)"/>
+    <circle cx="116" cy="144" r="15" fill="url(#pearlHi)"/>
+    <circle cx="144" cy="152" r="14" fill="url(#pearlHi)"/>
+    <circle cx="170" cy="162" r="13" fill="url(#pearlHi)"/>
+    <circle cx="104" cy="176" r="14" fill="url(#pearlHi)"/>
+    <circle cx="134" cy="178" r="14" fill="url(#pearlHi)"/>
+    <circle cx="160" cy="184" r="12" fill="url(#pearlHi)"/>
+    <circle cx="98" cy="90" r="2.2" fill="#FFFBEB" opacity="0.9"/>
+    <circle cx="124" cy="76" r="2.6" fill="#FFFBEB" opacity="0.85"/>
+    <circle cx="152" cy="104" r="2.0" fill="#FFFBEB" opacity="0.75"/>
+    <circle cx="82" cy="138" r="1.8" fill="#FFFBEB" opacity="0.7"/>
+    <circle cx="110" cy="130" r="2.2" fill="#FFFBEB" opacity="0.8"/>
+    <path d="M 56 154 A 76 76 0 0 0 198 102 A 72 72 0 0 1 56 154 Z" fill="#8C3F05" opacity="0.28"/>
+  </g>
+  <circle cx="128" cy="128" r="75.5" fill="none" stroke="#FFE9A3" stroke-opacity="0.35" stroke-width="1.5"/>
+  <g transform="translate(128, 78)">
+    <path d="M -26 4 C -18 -10, -2 -12, 4 -1 C -4 8, -18 11, -26 4 Z" fill="url(#pistachioGrad)" stroke="#265E30" stroke-width="1.2"/>
+    <path d="M -18 2 C -12 -4, -4 -5, 0 -1" fill="none" stroke="#D9F99D" stroke-width="1.5" stroke-linecap="round" opacity="0.85"/>
+    <path d="M 2 -2 C 10 -15, 25 -14, 30 -2 C 22 7, 10 8, 2 -2 Z" fill="url(#pistachioGrad)" stroke="#265E30" stroke-width="1.2"/>
+    <path d="M 8 -2 C 14 -8, 21 -8, 25 -3" fill="none" stroke="#D9F99D" stroke-width="1.5" stroke-linecap="round" opacity="0.85"/>
+  </g>
+  <path d="M 116 86 C 122 76, 134 74, 144 82" fill="none" stroke="#DC2626" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M 122 92 C 130 85, 140 86, 150 94" fill="none" stroke="#B91C1C" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M 112 96 C 120 92, 128 94, 135 100" fill="none" stroke="#EF4444" stroke-width="2.2" stroke-linecap="round" opacity="0.9"/>
+</svg>

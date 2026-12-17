@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gooo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ladoo}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ladoo_pg_password}
+    ports:
+      - "5439:5432"
+    volumes:
+      - gooo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gooo"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gooo-backend
+    restart: unless-stopped
+    environment:
+      APP_NAME: Ladoo
+      APP_ENV: local
+      APP_KEY: ${APP_KEY:-base64:R29vb0xhcmF2ZWxHb09kb29LZXJuZWxLZXkyMDI2MzI=}
+      APP_DEBUG: "true"
+      APP_URL: ${APP_URL:-http://localhost:8090}
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8069"
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-ladoo_pg_password}@postgres:5432/${POSTGRES_DB:-ladoo}?sslmode=disable
+      DB_STICKY: "true"
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      WORKFLOW_STORE: database
+      BCRYPT_ROUNDS: "10"
+      INERTIA_SSR: "false"
+    ports:
+      - "8091:8069"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "/app/gooo migrate --force && /app/gooo odoo:init && exec /app/gooo"
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gooo-worker
+    restart: unless-stopped
+    environment:
+      APP_NAME: Ladoo
+      APP_ENV: local
+      APP_KEY: ${APP_KEY:-base64:R29vb0xhcmF2ZWxHb09kb29LZXJuZWxLZXkyMDI2MzI=}
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-ladoo_pg_password}@postgres:5432/${POSTGRES_DB:-ladoo}?sslmode=disable
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      WORKFLOW_STORE: database
+    depends_on:
+      backend:
+        condition: service_started
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "sleep 5 && exec /app/gooo queue:work"
+
+  web:
+    image: nginx:alpine
+    container_name: gooo-web
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+
+volumes:
+  gooo_pgdata:

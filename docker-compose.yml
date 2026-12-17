@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gooo-postgres
+    environment:
+      POSTGRES_DB: gooo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - gooo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gooo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: golang:1.27-alpine
+    container_name: gooo-laravel-go
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_NAME: Gooo
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8069
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8069"
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/gooo?sslmode=disable
+      QUEUE_CONNECTION: database
+      WORKFLOW_STORE: database
+    ports:
+      - "8069:8069"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "go run . migrate --force && go run . odoo:init && go run ."
+
+  worker:
+    image: golang:1.27-alpine
+    container_name: gooo-workflow-worker
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: local
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/gooo?sslmode=disable
+      QUEUE_CONNECTION: database
+      WORKFLOW_STORE: database
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "go run . queue:work"
+
+  frontend:
+    image: node:22-alpine
+    container_name: gooo-web-client
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    command: >
+      sh -c "npm install && npm run dev -- --host 0.0.0.0"
+
+volumes:
+  gooo_pgdata:
