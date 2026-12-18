@@ -90,6 +90,7 @@ export interface ActionSpec {
   name: string
   res_model: string
   view_modes: ViewType[]
+  client_tag?: string
   domain?: unknown[]
   context?: Record<string, unknown>
   help?: string

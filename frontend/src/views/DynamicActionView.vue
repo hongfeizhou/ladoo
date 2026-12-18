@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ControlPanel, { type SearchFilterDef } from '@/components/control-panel/ControlPanel.vue'
 import ListView from '@/components/views/ListView.vue'
@@ -8,6 +8,28 @@ import FormView from '@/components/views/FormView.vue'
 import { odooApi } from '@/api/client'
 import { useSessionStore } from '@/stores/session'
 import type { ViewBundle, ViewType } from '@/types/odoo'
+
+const clientViewModules: Record<string, () => Promise<any>> = {
+  ...import.meta.glob('../client_views/*.vue'),
+  ...import.meta.glob('../private_views/*.vue'),
+}
+
+const clientComponentCache = new Map<string, Component>()
+
+function resolveClientComponent(tag?: string): Component | null {
+  if (!tag) return null
+  const cached = clientComponentCache.get(tag)
+  if (cached) return cached
+  const suffix = `/${tag}.vue`
+  for (const [path, loader] of Object.entries(clientViewModules)) {
+    if (path.endsWith(suffix)) {
+      const comp = defineAsyncComponent(loader)
+      clientComponentCache.set(tag, comp)
+      return comp
+    }
+  }
+  return null
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -31,6 +53,24 @@ const actionSpec = computed(() => {
   return store.findAction(xmlId) ?? store.session?.actions[0]
 })
 
+const isClientAction = computed(() => Boolean(actionSpec.value?.client_tag))
+const clientComponent = computed(() => resolveClientComponent(actionSpec.value?.client_tag))
+
+const queryDomain = computed<unknown[]>(() => {
+  const raw = route.query.domain
+  if (typeof raw !== 'string' || !raw.trim()) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+})
+
+const queryTitle = computed(() => {
+  return typeof route.query.title === 'string' && route.query.title.trim() ? route.query.title.trim() : ''
+})
+
 const availableViews = computed<ViewType[]>(() => {
   if (actionSpec.value?.view_modes?.length) return actionSpec.value.view_modes
   return ['list', 'form']
@@ -45,6 +85,9 @@ function buildDomain(): unknown[] {
   if (actionSpec.value?.domain?.length) {
     parts.push(...actionSpec.value.domain)
   }
+  if (queryDomain.value.length) {
+    parts.push(...queryDomain.value)
+  }
   for (const fname of activeFilterNames.value) {
     const def = presetFilters.value.find((f) => f.name === fname)
     if (def?.domain?.length) parts.push(...def.domain)
@@ -57,15 +100,25 @@ function buildDomain(): unknown[] {
   return parts
 }
 
+function clearQueryDomain() {
+  const nextQuery = { ...route.query }
+  delete nextQuery.domain
+  delete nextQuery.title
+  router.replace({ name: 'action', params: route.params, query: nextQuery })
+}
+
 async function loadMetadataAndRecords(resetView = false) {
   const act = actionSpec.value
-  if (!act) return
+  if (!act || act.client_tag) return
   loading.value = true
   errorMsg.value = ''
   try {
     bundle.value = await odooApi.getViews(act.res_model)
     if (resetView) {
-      const firstMode = act.view_modes[0] || 'list'
+      const requestedMode = typeof route.query.view === 'string' ? (route.query.view as ViewType) : undefined
+      const firstMode = requestedMode && availableViews.value.includes(requestedMode)
+        ? requestedMode
+        : act.view_modes[0] || 'list'
       viewMode.value = firstMode
       lastCollectionView.value = firstMode === 'form' ? 'list' : firstMode
       selectedRecord.value = null
@@ -95,7 +148,7 @@ async function loadMetadataAndRecords(resetView = false) {
 }
 
 watch(
-  () => route.params.actionXmlId,
+  () => [route.params.actionXmlId, route.query.domain, route.query.view],
   () => {
     loadMetadataAndRecords(true)
   },
@@ -207,10 +260,17 @@ async function handleWorkflow(method: string) {
 </script>
 
 <template>
-  <div class="min-h-[calc(100vh-3rem)] flex flex-col">
+  <div v-if="isClientAction" class="min-h-[calc(100vh-3rem)] flex flex-col">
+    <component :is="clientComponent" v-if="clientComponent" :action="actionSpec" />
+    <div v-else class="p-8 max-w-xl mx-auto text-center text-slate-500 text-sm">
+      Client view <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{{ actionSpec?.client_tag }}</code> is not installed in this build.
+    </div>
+  </div>
+
+  <div v-else class="min-h-[calc(100vh-3rem)] flex flex-col">
     <ControlPanel
-      :title="actionSpec?.name || bundle?.description || '数据视图'"
-      :record-title="selectedRecord?.[bundle?.rec_name || 'name'] || (viewMode === 'form' ? '新建记录' : '')"
+      :title="queryTitle || actionSpec?.name || bundle?.description || 'Data View'"
+      :record-title="selectedRecord?.[bundle?.rec_name || 'name'] || (viewMode === 'form' ? 'New Record' : '')"
       :view-mode="viewMode"
       :available-views="availableViews"
       :total="total"
@@ -227,6 +287,23 @@ async function handleWorkflow(method: string) {
     />
 
     <main class="flex-1 p-4 max-w-[1600px] w-full mx-auto">
+      <div
+        v-if="queryDomain.length > 0"
+        class="mb-3 px-3.5 py-2 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs flex items-center justify-between"
+      >
+        <span>
+          <strong>{{ queryTitle || 'Filtered View' }}</strong>
+          <span class="ml-2 text-indigo-600 font-mono text-[11px]">({{ total }})</span>
+        </span>
+        <button
+          type="button"
+          class="px-2 py-0.5 rounded bg-white border border-indigo-200 hover:bg-indigo-100 font-medium"
+          @click="clearQueryDomain"
+        >
+          Clear Filter
+        </button>
+      </div>
+
       <div
         v-if="errorMsg"
         class="mb-4 px-4 py-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between"

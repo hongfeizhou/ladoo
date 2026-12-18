@@ -167,6 +167,7 @@ type ActionSpec struct {
 	Name      string         `json:"name"`
 	ResModel  string         `json:"res_model"`
 	ViewModes []ViewType     `json:"view_modes"`
+	ClientTag string         `json:"client_tag,omitempty"`
 	Domain    []any          `json:"domain,omitempty"`
 	Context   map[string]any `json:"context,omitempty"`
 	Help      string         `json:"help,omitempty"`

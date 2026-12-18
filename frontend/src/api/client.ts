@@ -50,6 +50,10 @@ export function getClientContext(): ClientContext {
   return ctx
 }
 
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return request<T>(path, init)
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',

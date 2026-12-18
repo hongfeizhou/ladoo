@@ -38,3 +38,4 @@ Thumbs.db
 backend/private_addons/
 backend/extra_addons/private_*/
 backend/extra_addons/private_*.go
+frontend/src/private_views/

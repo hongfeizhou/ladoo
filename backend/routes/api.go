@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	extraaddons "app/extra_addons"
 	"app/handlers/approvals"
 	"app/handlers/auth"
 	"app/handlers/chatter"
@@ -76,4 +77,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	protected.Post("/workflows/crm/leads/{id}/approval/decide", approvals.Decide)
 	protected.Post("/workflows/sale/orders/{id}/approval", approvals.StoreSale)
 	protected.Post("/workflows/sale/orders/{id}/approval/decide", approvals.DecideSale)
+
+	// Custom protected API routes registered by compiled extra / private addons
+	extraaddons.RegisterExtraRoutes(protected)
 }
