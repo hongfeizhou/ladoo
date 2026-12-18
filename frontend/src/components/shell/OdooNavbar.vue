@@ -32,6 +32,7 @@ const drawerOpen = ref(false)
 const companyMenuOpen = ref(false)
 const langMenuOpen = ref(false)
 const userMenuOpen = ref(false)
+const openSubmenuId = ref<string | null>(null)
 
 const currentActionXmlId = computed(() => (route.params.actionXmlId as string) || '')
 
@@ -52,6 +53,18 @@ function closeAllMenus() {
   companyMenuOpen.value = false
   langMenuOpen.value = false
   userMenuOpen.value = false
+  openSubmenuId.value = null
+}
+
+function isMenuActive(node: MenuNode): boolean {
+  if (node.action_xml_id && node.action_xml_id === currentActionXmlId.value) return true
+  return (node.children ?? []).some((c) => isMenuActive(c))
+}
+
+function toggleSubmenu(xmlId: string) {
+  const next = openSubmenuId.value === xmlId ? null : xmlId
+  closeAllMenus()
+  openSubmenuId.value = next
 }
 
 function iconFor(name?: string) {
@@ -104,7 +117,7 @@ function handleLogout() {
 
 <template>
   <header class="sticky top-0 z-40 h-12 bg-[#714B67] text-white border-b border-black/15 select-none">
-    <div class="h-full px-3 flex items-center justify-between gap-3">
+    <div class="h-full px-3 flex items-center justify-between gap-3 relative z-50">
       <!-- Left: App Drawer + Active App + Submenus -->
       <div class="flex items-center gap-1 min-w-0">
         <button
@@ -127,18 +140,45 @@ function handleLogout() {
           <span v-else>{{ activeRootMenu?.name || 'Ladoo ERP' }}</span>
         </button>
 
-        <!-- Submenus of active app -->
+        <!-- Submenus of active app (supports both direct items and nested dropdown groups) -->
         <nav v-if="activeRootMenu?.children?.length && route.name === 'action'" class="hidden md:flex items-center gap-0.5 ml-2">
-          <button
-            v-for="child in activeRootMenu.children"
-            :key="child.xml_id"
-            type="button"
-            class="px-2.5 py-1 rounded text-xs font-medium transition whitespace-nowrap cursor-pointer"
-            :class="currentActionXmlId === child.action_xml_id ? 'bg-white/20 text-white' : 'text-white/80 hover:text-white hover:bg-white/10'"
-            @click="openAction(child.action_xml_id)"
-          >
-            {{ child.name }}
-          </button>
+          <div v-for="child in activeRootMenu.children" :key="child.xml_id" class="relative">
+            <button
+              v-if="child.children?.length"
+              type="button"
+              class="px-2.5 py-1 rounded text-xs font-medium transition whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
+              :class="isMenuActive(child) || openSubmenuId === child.xml_id ? 'bg-white/20 text-white' : 'text-white/85 hover:text-white hover:bg-white/10'"
+              @click="toggleSubmenu(child.xml_id)"
+            >
+              <span>{{ child.name }}</span>
+              <ChevronDown class="w-3 h-3 opacity-75" />
+            </button>
+            <button
+              v-else
+              type="button"
+              class="px-2.5 py-1 rounded text-xs font-medium transition whitespace-nowrap cursor-pointer"
+              :class="currentActionXmlId === child.action_xml_id ? 'bg-white/20 text-white' : 'text-white/85 hover:text-white hover:bg-white/10'"
+              @click="openAction(child.action_xml_id)"
+            >
+              {{ child.name }}
+            </button>
+
+            <div
+              v-if="child.children?.length && openSubmenuId === child.xml_id"
+              class="absolute left-0 mt-1.5 min-w-44 rounded-lg bg-white text-slate-800 shadow-xl border border-slate-200 py-1 z-50"
+            >
+              <button
+                v-for="leaf in child.children"
+                :key="leaf.xml_id"
+                type="button"
+                class="w-full px-3 py-1.5 text-left text-xs transition flex items-center justify-between cursor-pointer"
+                :class="currentActionXmlId === leaf.action_xml_id ? 'bg-[#714B67]/10 text-[#714B67] font-semibold' : 'text-slate-700 hover:bg-slate-50'"
+                @click="openAction(leaf.action_xml_id)"
+              >
+                <span>{{ leaf.name }}</span>
+              </button>
+            </div>
+          </div>
         </nav>
 
         <!-- Quick shortcuts when on top-level non-submenu apps -->
@@ -421,5 +461,7 @@ function handleLogout() {
         </div>
       </div>
     </div>
+
+    <div v-if="openSubmenuId" class="fixed inset-0 z-40" @click="openSubmenuId = null" />
   </header>
 </template>

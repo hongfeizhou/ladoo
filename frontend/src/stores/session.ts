@@ -125,12 +125,17 @@ export const useSessionStore = defineStore('session', () => {
     return session.value?.actions.find((a) => a.xml_id === xmlId)
   }
 
+  function menuContainsAction(node: MenuNode, actionXmlId: string): boolean {
+    if (node.action_xml_id === actionXmlId) return true
+    for (const child of node.children ?? []) {
+      if (menuContainsAction(child, actionXmlId)) return true
+    }
+    return false
+  }
+
   function findMenuByAction(actionXmlId: string): MenuNode | undefined {
     for (const root of session.value?.menus ?? []) {
-      if (root.action_xml_id === actionXmlId) return root
-      for (const child of root.children ?? []) {
-        if (child.action_xml_id === actionXmlId) return root
-      }
+      if (menuContainsAction(root, actionXmlId)) return root
     }
     return undefined
   }
