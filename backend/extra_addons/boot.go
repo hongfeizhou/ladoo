@@ -9,6 +9,16 @@ import (
 	"app/odoo/module"
 )
 
+var dynamicCompiled []odoo.Addon
+
+// RegisterCompiled allows private / out-of-tree Go addons (e.g. gitignored private_*.go files)
+// to self-register in init() without modifying tracked source files.
+func RegisterCompiled(addon odoo.Addon) {
+	if addon != nil {
+		dynamicCompiled = append(dynamicCompiled, addon)
+	}
+}
+
 // RegisterExtra registers compiled Go third-party plugins filtered by LADOO_EXTRA_ADDONS config.
 // Supported values:
 //   - "*" (default): register all compiled extra addons
@@ -20,9 +30,9 @@ func RegisterExtra(k *kernel.Kernel, enabledConfig string) {
 		return
 	}
 
-	compiled := []odoo.Addon{
+	compiled := append([]odoo.Addon{
 		partnerrating.New(),
-	}
+	}, dynamicCompiled...)
 
 	if raw == "*" {
 		for _, addon := range compiled {
