@@ -199,6 +199,10 @@
     "AAA Strategic": "AAA 战略级",
     "A Preferred": "A 优质",
     "B Watchlist": "B 观察",
+    "Display Name": "显示名称",
+    "Weighted Revenue": "加权预期收益 (¥)",
+    "Gross Margin": "毛利 (¥)",
+    "Margin (%)": "毛利率 (%)",
 
     "ui.apps": "应用中心",
     "ui.studio": "Studio 模型设计器",

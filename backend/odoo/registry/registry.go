@@ -2,22 +2,26 @@ package registry
 
 import (
 	"fmt"
+	"log/slog"
 	"sort"
 	"sync"
 
 	"app/odoo"
+	"app/odoo/compute"
 )
 
 type Registry struct {
-	mu          sync.RWMutex
-	models      map[string]*odoo.ModelSpec
-	viewsByID   map[string]odoo.ViewSpec
-	viewsByMod  map[string][]odoo.ViewSpec
-	actions     map[string]odoo.ActionSpec
-	menus       map[string]odoo.MenuSpec
-	accessRules map[string][]odoo.AccessRuleSpec
-	recordRules map[string][]odoo.RecordRuleSpec
-	translator  func(lang, text string) string
+	mu            sync.RWMutex
+	models        map[string]*odoo.ModelSpec
+	viewsByID     map[string]odoo.ViewSpec
+	viewsByMod    map[string][]odoo.ViewSpec
+	actions       map[string]odoo.ActionSpec
+	menus         map[string]odoo.MenuSpec
+	accessRules   map[string][]odoo.AccessRuleSpec
+	recordRules   map[string][]odoo.RecordRuleSpec
+	computePlans  map[string]*compute.Plan
+	crossTriggers map[string][]compute.CrossDep
+	translator    func(lang, text string) string
 }
 
 func (r *Registry) SetTranslator(fn func(lang, text string) string) {
@@ -49,6 +53,8 @@ func (r *Registry) Reset() {
 	r.menus = make(map[string]odoo.MenuSpec)
 	r.accessRules = make(map[string][]odoo.AccessRuleSpec)
 	r.recordRules = make(map[string][]odoo.RecordRuleSpec)
+	r.computePlans = make(map[string]*compute.Plan)
+	r.crossTriggers = make(map[string][]compute.CrossDep)
 }
 
 func (r *Registry) RegisterModel(spec *odoo.ModelSpec) {
@@ -85,8 +91,17 @@ func (r *Registry) RegisterModel(spec *odoo.ModelSpec) {
 				for k, fn := range spec.Hooks.Actions {
 					existing.Hooks.Actions[k] = fn
 				}
+				if len(spec.Hooks.Computes) > 0 {
+					if existing.Hooks.Computes == nil {
+						existing.Hooks.Computes = make(map[string]odoo.ComputeFunc)
+					}
+					for k, fn := range spec.Hooks.Computes {
+						existing.Hooks.Computes[k] = fn
+					}
+				}
 			}
 		}
+		r.rebuildComputePlanLocked(existing)
 		return
 	}
 
@@ -100,6 +115,37 @@ func (r *Registry) RegisterModel(spec *odoo.ModelSpec) {
 	copied.Fields = append([]odoo.FieldSpec(nil), spec.Fields...)
 	copied.Workflow = append([]odoo.StateAction(nil), spec.Workflow...)
 	r.models[copied.Name] = &copied
+	r.rebuildComputePlanLocked(&copied)
+}
+
+func (r *Registry) rebuildComputePlanLocked(spec *odoo.ModelSpec) {
+	plan, err := compute.BuildPlan(spec)
+	if err != nil {
+		slog.Error("failed to build compute DAG plan", "model", spec.Name, "err", err)
+		return
+	}
+	r.computePlans[spec.Name] = plan
+
+	// Rebuild reverse cross-model trigger index across all plans.
+	cross := make(map[string][]compute.CrossDep)
+	for _, p := range r.computePlans {
+		for _, cd := range p.CrossDeps {
+			cross[cd.ChildModel] = append(cross[cd.ChildModel], cd)
+		}
+	}
+	r.crossTriggers = cross
+}
+
+func (r *Registry) GetComputePlan(model string) *compute.Plan {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.computePlans[model]
+}
+
+func (r *Registry) GetCrossTriggers(childModel string) []compute.CrossDep {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return append([]compute.CrossDep(nil), r.crossTriggers[childModel]...)
 }
 
 func (r *Registry) RegisterView(view odoo.ViewSpec) {

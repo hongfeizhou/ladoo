@@ -109,6 +109,11 @@ func (a *Addon) Models() []*odoo.ModelSpec {
 				{Name: "expected_revenue", Label: "Expected Revenue", Type: odoo.FieldMonetary, Store: true, Default: 0.0, Sortable: true},
 				{Name: "probability", Label: "Probability (%)", Type: odoo.FieldInteger, Store: true, Default: 20, Sortable: true},
 				{
+					Name: "weighted_revenue", Label: "Weighted Revenue", Type: odoo.FieldMonetary, Readonly: true, Store: false,
+					Depends:     []string{"expected_revenue", "probability"},
+					ComputeExpr: "round2(expected_revenue * probability / 100)",
+				},
+				{
 					Name: "priority", Label: "Priority", Type: odoo.FieldSelection, Store: true, Default: "medium", Sortable: true,
 					Selection: []odoo.SelectionOption{
 						{Key: "low", Label: "Low", Color: "slate"},
@@ -331,7 +336,7 @@ func (a *Addon) Views() []odoo.ViewSpec {
 		{
 			XMLID: "crm.view_lead_list", Name: "crm.lead.list", Model: "crm.lead", Type: odoo.ViewList, Priority: 10,
 			Arch: map[string]any{
-				"columns": []string{"name", "lead_type", "partner_name", "stage", "expected_revenue", "probability", "quotation_count", "priority", "date_deadline", "company_id"},
+				"columns": []string{"name", "lead_type", "partner_name", "stage", "expected_revenue", "probability", "weighted_revenue", "quotation_count", "priority", "date_deadline", "company_id"},
 				"filters": []map[string]any{
 					{"name": "opportunities", "label": "Opportunities", "domain": []any{[]any{"lead_type", "=", "opportunity"}}},
 					{"name": "leads", "label": "Leads", "domain": []any{[]any{"lead_type", "=", "lead"}}},
@@ -348,7 +353,7 @@ func (a *Addon) Views() []odoo.ViewSpec {
 				"subtitle_field": "partner_name",
 				"statusbar":      "stage",
 				"groups": []map[string]any{
-					{"title": "Customer & Revenue", "fields": []string{"lead_type", "partner_name", "email_from", "phone", "expected_revenue", "probability", "date_deadline"}},
+					{"title": "Customer & Revenue", "fields": []string{"lead_type", "partner_name", "email_from", "phone", "expected_revenue", "probability", "weighted_revenue", "date_deadline"}},
 					{"title": "Pipeline & Ownership", "fields": []string{"stage", "priority", "tag", "quotation_count", "lost_reason", "company_id", "active"}},
 				},
 				"tabs": []map[string]any{

@@ -159,7 +159,33 @@ LADOO_EXTRA_ADDONS=*
 
 **支持的 `selection[].color` 色彩枚举**：`slate`、`blue`、`indigo`、`emerald`、`amber`、`rose`。
 
-### 4.5 模型继承（`_inherit`）规则
+### 4.5 计算字段（Computed Fields：`depends` / `compute` / `compute_expr`）
+
+Ladoo 内核内置 Odoo 风格的静态依赖图（DAG）计算字段引擎（源码：`backend/odoo/compute/`），支持 **3 种模式**：
+
+1. **零编译安全表达式（`compute_expr`，JSON 与 Go 均支持）**：
+   - 支持 `+`、`-`、`*`、`/`、括号、字段名及内置函数 `round2(x)`、`round(x)`、`abs(x)`、`max(a,b)`、`min(a,b)`（除零安全返回 `0`）。
+   - 多级依赖自动按 Kahn 拓扑排序执行（如 `price_subtotal` → `price_tax` → `price_total`），启动期自动检测环依赖：
+   ```json
+   {
+     "name": "weighted_revenue",
+     "label": "Weighted Revenue",
+     "type": "monetary",
+     "readonly": true,
+     "store": false,
+     "depends": ["expected_revenue", "probability"],
+     "compute_expr": "round2(expected_revenue * probability / 100)"
+   }
+   ```
+2. **批量 Go 计算回调（`compute` + `Hooks.Computes`，防 N+1 铁律）**：
+   - `ComputeFunc` 签名强制为批量 `func(ctx context.Context, env *odoo.Env, records []map[string]any) error`。
+   - `store: false`（虚拟计算字段）：仅在请求该字段时，在 `SearchRead`/`Read` 返回前对整页 `records` **一次性批量计算**（推荐 `WHERE fk IN (...) GROUP BY fk`）。
+   - `store: true`（存储计算字段）：在 `Create` 及修改了任一 `depends` 字段的 `Write` 时自动在同一次 `UPDATE` 中落库，读取零开销。
+3. **跨表反向级联计算（`depends: ["<child_model>:<inverse_fk>.<child_field>"]`）**：
+   - 例：在 `sale.order` 上声明 `"depends": ["sale.order.line:order_id.price_total"]` + `"compute": "compute_order_totals"`。
+   - 任何 `sale.order.line` 的 `Create` / `Write` / `Unlink` 都会由内核自动捕获受影响的父 `order_id` 并批量重算父记录，无需手写子表 `AfterWrite`/`BeforeUnlink` Hook！
+
+### 4.6 模型继承（`_inherit`）规则
 
 在 Ladoo 中扩展已有模型（如给官方 `res.partner` 加字段），无需特殊关键字，只需在你的插件中注册**同名 `ModelSpec`**：
 - Registry 会自动合并 `Fields`（同名字段覆盖，新字段追加）、追加 `Workflow`、合并 `Hooks.Actions`。

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/odoo"
+	"app/odoo/compute"
 	"app/odoo/domain"
 	"app/odoo/registry"
 	"app/odoo/security"
@@ -58,7 +59,14 @@ func (e *Engine) SearchRead(ctx context.Context, env *odoo.Env, modelName string
 		return nil, err
 	}
 
-	cols := selectColumns(spec, params.Fields)
+	plan := e.registry.GetComputePlan(modelName)
+	virtualFields, extraCols := plan.VirtualFieldsForRequest(params.Fields)
+	reqFields := params.Fields
+	if len(reqFields) > 0 && len(extraCols) > 0 {
+		reqFields = append(append([]string(nil), reqFields...), extraCols...)
+	}
+
+	cols := selectColumns(spec, reqFields)
 	orderClause := buildOrderClause(params.Order, spec.Order, allowed)
 
 	limit := params.Limit
@@ -92,6 +100,12 @@ func (e *Engine) SearchRead(ctx context.Context, env *odoo.Env, modelName string
 	records, err := scanMapRows(rows, spec.FieldMap())
 	if err != nil {
 		return nil, err
+	}
+
+	if len(virtualFields) > 0 && len(records) > 0 {
+		if err := e.evalComputedFields(ctx, env, spec, virtualFields, records); err != nil {
+			return nil, fmt.Errorf("compute virtual fields on %s: %w", modelName, err)
+		}
 	}
 
 	return &odoo.SearchReadResult{
@@ -160,7 +174,22 @@ func (e *Engine) Create(ctx context.Context, env *odoo.Env, modelName string, va
 		}
 	}
 
-	// Validate required fields AFTER defaults and BeforeCreate hydration (mirrors Odoo create()).
+	// Evaluate stored computed fields in topological DAG order (e.g. price_subtotal -> price_tax -> price_total).
+	if plan := e.registry.GetComputePlan(modelName); plan != nil && plan.HasAnyStored {
+		var intraStored []odoo.FieldSpec
+		for _, cf := range plan.StoredOrder {
+			if !hasOnlyCrossDeps(spec.Name, cf) {
+				intraStored = append(intraStored, cf)
+			}
+		}
+		if len(intraStored) > 0 {
+			if err := e.evalComputedFields(ctx, env, spec, intraStored, []map[string]any{payload}); err != nil {
+				return 0, fmt.Errorf("compute stored fields on create %s: %w", modelName, err)
+			}
+		}
+	}
+
+	// Validate required fields AFTER defaults, BeforeCreate hydration, and stored compute fields.
 	for _, f := range spec.Fields {
 		if !f.Store || f.Name == "id" || !f.Required {
 			continue
@@ -216,6 +245,10 @@ func (e *Engine) Create(ctx context.Context, env *odoo.Env, modelName string, va
 			return newID, err
 		}
 	}
+
+	if err := e.triggerCrossModelRecompute(ctx, env, modelName, []int64{newID}, payload, nil); err != nil {
+		return newID, err
+	}
 	return newID, nil
 }
 
@@ -242,6 +275,29 @@ func (e *Engine) Write(ctx context.Context, env *odoo.Env, modelName string, ids
 	if spec.Hooks != nil && spec.Hooks.BeforeWrite != nil {
 		if err := spec.Hooks.BeforeWrite(ctx, env, ids, payload); err != nil {
 			return 0, err
+		}
+	}
+
+	plan := e.registry.GetComputePlan(modelName)
+	triggeredStored, neededCols := plan.TriggeredForChanges(payload)
+	multiRowRecompute := false
+	if len(triggeredStored) > 0 {
+		if len(ids) == 1 {
+			if curRow, err := e.fetchRowColsByID(ctx, spec, ids[0], neededCols); err == nil && curRow != nil {
+				for k, v := range payload {
+					curRow[k] = v
+				}
+				if err := e.evalComputedFields(ctx, env, spec, triggeredStored, []map[string]any{curRow}); err != nil {
+					return 0, fmt.Errorf("compute stored fields on write %s: %w", modelName, err)
+				}
+				for _, cf := range triggeredStored {
+					if val, ok := curRow[cf.Name]; ok {
+						payload[cf.Name] = val
+					}
+				}
+			}
+		} else {
+			multiRowRecompute = true
 		}
 	}
 
@@ -298,10 +354,20 @@ func (e *Engine) Write(ctx context.Context, env *odoo.Env, modelName string, ids
 	}
 	affected, _ := res.RowsAffected()
 
+	if multiRowRecompute && len(triggeredStored) > 0 {
+		if err := e.recomputeStoredBatch(ctx, env, spec, ids, triggeredStored, neededCols); err != nil {
+			return affected, err
+		}
+	}
+
 	if spec.Hooks != nil && spec.Hooks.AfterWrite != nil {
 		if err := spec.Hooks.AfterWrite(ctx, env, ids, payload); err != nil {
 			return affected, err
 		}
+	}
+
+	if err := e.triggerCrossModelRecompute(ctx, env, modelName, ids, payload, nil); err != nil {
+		return affected, err
 	}
 	return affected, nil
 }
@@ -317,6 +383,9 @@ func (e *Engine) Unlink(ctx context.Context, env *odoo.Env, modelName string, id
 	if err := e.guard.CheckAccess(env, modelName, odoo.OpUnlink); err != nil {
 		return 0, err
 	}
+
+	// Capture affected parent IDs for cross-model stored computed fields BEFORE soft-deleting.
+	preParents := e.captureCrossParentIDs(ctx, spec, modelName, ids)
 
 	if spec.Hooks != nil && spec.Hooks.BeforeUnlink != nil {
 		if err := spec.Hooks.BeforeUnlink(ctx, env, ids); err != nil {
@@ -346,6 +415,11 @@ func (e *Engine) Unlink(ctx context.Context, env *odoo.Env, modelName string, id
 		return 0, err
 	}
 	affected, _ := res.RowsAffected()
+	if len(preParents) > 0 {
+		if err := e.triggerCrossModelRecompute(ctx, env, modelName, ids, nil, preParents); err != nil {
+			return affected, err
+		}
+	}
 	return affected, nil
 }
 

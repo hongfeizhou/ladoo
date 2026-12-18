@@ -2,6 +2,8 @@ package base
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -66,6 +68,14 @@ func (a *Addon) Models() []*odoo.ModelSpec {
 				{Name: "comment", Label: "Internal Notes", Type: odoo.FieldText, Store: true},
 				{Name: "active", Label: "Active", Type: odoo.FieldBoolean, Store: true, Default: true},
 				{Name: "company_id", Label: "Company", Type: odoo.FieldMany2One, Relation: "res.company", Store: true, Sortable: true},
+				{Name: "display_name", Label: "Display Name", Type: odoo.FieldChar, Readonly: true, Store: false, Depends: []string{"name", "city"}, Compute: "compute_display_name"},
+				{Name: "lead_count", Label: "Opportunities", Type: odoo.FieldInteger, Readonly: true, Store: false, Compute: "compute_lead_count"},
+			},
+			Hooks: &odoo.ModelHooks{
+				Computes: map[string]odoo.ComputeFunc{
+					"compute_display_name": computePartnerDisplayName,
+					"compute_lead_count":   computePartnerLeadCount,
+				},
 			},
 		},
 		{
@@ -218,7 +228,7 @@ func (a *Addon) Views() []odoo.ViewSpec {
 				"title_field":    "name",
 				"subtitle_field": "job_title",
 				"groups": []map[string]any{
-					{"title": "Basic Information", "fields": []string{"is_company", "partner_type", "email", "phone", "mobile"}},
+					{"title": "Basic Information", "fields": []string{"is_company", "partner_type", "email", "phone", "mobile", "lead_count"}},
 					{"title": "Address & Ownership", "fields": []string{"city", "country", "website", "vat", "company_id", "active"}},
 				},
 				"tabs": []map[string]any{
@@ -440,5 +450,85 @@ func (a *Addon) SeedData(ctx context.Context, env *odoo.Env) error {
 		`)
 	}
 
+	return nil
+}
+
+func computePartnerDisplayName(_ context.Context, _ *odoo.Env, records []map[string]any) error {
+	for _, rec := range records {
+		name, _ := rec["name"].(string)
+		city, _ := rec["city"].(string)
+		if city != "" {
+			rec["display_name"] = fmt.Sprintf("%s (%s)", name, city)
+		} else {
+			rec["display_name"] = name
+		}
+	}
+	return nil
+}
+
+// computePartnerLeadCount computes crm.lead counts for an entire page of partners in ONE SQL query (zero N+1).
+func computePartnerLeadCount(ctx context.Context, _ *odoo.Env, records []map[string]any) error {
+	if len(records) == 0 {
+		return nil
+	}
+	for _, rec := range records {
+		rec["lead_count"] = int64(0)
+	}
+	if hasLead, _ := schema.HasTable(ctx, "crm_lead"); !hasLead {
+		return nil
+	}
+
+	ids := make([]any, 0, len(records))
+	placeholders := make([]string, 0, len(records))
+	for _, rec := range records {
+		var id int64
+		switch v := rec["id"].(type) {
+		case int64:
+			id = v
+		case int:
+			id = int64(v)
+		case float64:
+			id = int64(v)
+		}
+		if id > 0 {
+			ids = append(ids, id)
+			placeholders = append(placeholders, fmt.Sprintf("$%d", len(ids)))
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	q := fmt.Sprintf(
+		`SELECT partner_id, COUNT(*) FROM crm_lead WHERE partner_id IN (%s) AND deleted_at IS NULL GROUP BY partner_id`,
+		strings.Join(placeholders, ", "),
+	)
+	rows, err := db.From(ctx).QueryContext(ctx, q, ids...)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	counts := make(map[int64]int64, len(ids))
+	for rows.Next() {
+		var pid, cnt int64
+		if err := rows.Scan(&pid, &cnt); err == nil {
+			counts[pid] = cnt
+		}
+	}
+	for _, rec := range records {
+		var id int64
+		switch v := rec["id"].(type) {
+		case int64:
+			id = v
+		case int:
+			id = int64(v)
+		case float64:
+			id = int64(v)
+		}
+		if cnt, ok := counts[id]; ok {
+			rec["lead_count"] = cnt
+		}
+	}
 	return nil
 }

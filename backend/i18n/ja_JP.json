@@ -56,6 +56,10 @@
     "New Quotation": "新規見積作成",
     "Mark Won": "受注にする",
     "Mark Lost": "失注にする",
+    "Display Name": "表示名",
+    "Weighted Revenue": "加重売上見込",
+    "Gross Margin": "粗利",
+    "Margin (%)": "粗利率 (%)",
 
     "ui.apps": "アプリ",
     "ui.studio": "モデルスタジオ",

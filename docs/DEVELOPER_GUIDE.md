@@ -133,7 +133,16 @@ Declarative table creation automatically includes:
 
 **Supported `selection[].color` values**: `slate`, `blue`, `indigo`, `emerald`, `amber`, `rose`.
 
-### 4.4 Model Inheritance (`_inherit`)
+### 4.4 Computed Fields (`depends`, `compute`, `compute_expr`)
+
+Ladoo includes a statically compiled DAG Computed Fields engine (`backend/odoo/compute/`) supporting:
+- **Zero-compile safe expressions (`compute_expr`)**: Works in both JSON and Go addons (`+`, `-`, `*`, `/`, parentheses, field names, `round2`, `round`, `abs`, `max`, `min`; division by zero safely yields `0`). Multi-level `depends` chains (e.g. `price_subtotal` → `price_tax` → `price_total`) are topologically sorted at startup with cycle detection.
+- **Batched Go callbacks (`compute` + `Hooks.Computes`)**: Signature `func(ctx, env, records []map[string]any) error` enforces batch evaluation across entire pages to eliminate N+1 SQL.
+  - `store: false`: evaluated on demand during `SearchRead`/`Read` only when requested.
+  - `store: true`: evaluated on `Create` and on `Write` whenever any dependency changes (merged into the same `UPDATE` for single-record writes, 0 read overhead).
+- **Cross-model reverse triggers**: Declare `depends: ["<child_model>:<inverse_fk>.<child_field>"]` (e.g. `sale.order.line:order_id.price_total` on `sale.order`) and the kernel automatically recomputes parent records on child `Create`/`Write`/`Unlink`.
+
+### 4.5 Model Inheritance (`_inherit`)
 
 Register a `ModelSpec` with the **same `name`** as an existing model:
 - `Registry.RegisterModel` merges new fields, overrides matching fields, appends `Workflow`, and merges `Hooks.Actions`.

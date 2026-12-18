@@ -64,20 +64,23 @@ type SelectionOption struct {
 }
 
 type FieldSpec struct {
-	Name       string            `json:"name"`
-	Label      string            `json:"label"`
-	Type       FieldType         `json:"type"`
-	Required   bool              `json:"required,omitempty"`
-	Readonly   bool              `json:"readonly,omitempty"`
-	Store      bool              `json:"store"`
-	Default    any               `json:"default,omitempty"`
-	Help       string            `json:"help,omitempty"`
-	Relation   string            `json:"relation,omitempty"`
-	Selection  []SelectionOption `json:"selection,omitempty"`
-	Widget     string            `json:"widget,omitempty"`
-	Groups     []string          `json:"groups,omitempty"`
-	Sortable   bool              `json:"sortable,omitempty"`
-	Searchable bool              `json:"searchable,omitempty"`
+	Name        string            `json:"name"`
+	Label       string            `json:"label"`
+	Type        FieldType         `json:"type"`
+	Required    bool              `json:"required,omitempty"`
+	Readonly    bool              `json:"readonly,omitempty"`
+	Store       bool              `json:"store"`
+	Default     any               `json:"default,omitempty"`
+	Help        string            `json:"help,omitempty"`
+	Relation    string            `json:"relation,omitempty"`
+	Selection   []SelectionOption `json:"selection,omitempty"`
+	Widget      string            `json:"widget,omitempty"`
+	Groups      []string          `json:"groups,omitempty"`
+	Sortable    bool              `json:"sortable,omitempty"`
+	Searchable  bool              `json:"searchable,omitempty"`
+	Depends     []string          `json:"depends,omitempty"`
+	Compute     string            `json:"compute,omitempty"`
+	ComputeExpr string            `json:"compute_expr,omitempty"`
 }
 
 type StateAction struct {
@@ -91,6 +94,9 @@ type StateAction struct {
 
 type ActionFunc func(ctx context.Context, env *Env, ids []int64, kwargs map[string]any) (any, error)
 
+// ComputeFunc computes one or more fields across a batch of records (eliminating N+1 queries).
+type ComputeFunc func(ctx context.Context, env *Env, records []map[string]any) error
+
 type ModelHooks struct {
 	BeforeCreate func(ctx context.Context, env *Env, vals map[string]any) error
 	AfterCreate  func(ctx context.Context, env *Env, id int64, vals map[string]any) error
@@ -98,6 +104,7 @@ type ModelHooks struct {
 	AfterWrite   func(ctx context.Context, env *Env, ids []int64, vals map[string]any) error
 	BeforeUnlink func(ctx context.Context, env *Env, ids []int64) error
 	Actions      map[string]ActionFunc
+	Computes     map[string]ComputeFunc
 }
 
 type ModelSpec struct {
