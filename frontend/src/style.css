@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "./private_views";
 
 @layer base {
   :root {
